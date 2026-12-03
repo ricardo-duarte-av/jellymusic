@@ -3,6 +3,7 @@ package pt.aguiarvieira.jellymusic.ui.feature.settings
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -12,6 +13,9 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import pt.aguiarvieira.jellymusic.core.image.ImageCacheManager
 import pt.aguiarvieira.jellymusic.data.download.FavoriteDownloadSyncManager
+import pt.aguiarvieira.jellymusic.data.listenbrainz.ListenBrainzAccount
+import pt.aguiarvieira.jellymusic.data.listenbrainz.ListenBrainzConnection
+import pt.aguiarvieira.jellymusic.data.listenbrainz.ListenBrainzScrobbler
 import pt.aguiarvieira.jellymusic.data.settings.SettingsStore
 import pt.aguiarvieira.jellymusic.playback.StreamCache
 import pt.aguiarvieira.jellymusic.domain.model.AudioCodec
@@ -19,7 +23,15 @@ import pt.aguiarvieira.jellymusic.domain.model.DEFAULT_STREAM_CACHE_GB
 import pt.aguiarvieira.jellymusic.domain.model.ReplayGainMode
 import pt.aguiarvieira.jellymusic.domain.model.ReplayGainSettings
 import pt.aguiarvieira.jellymusic.domain.model.StreamSettings
+import java.io.IOException
 import javax.inject.Inject
+
+/** Progress of connecting a ListenBrainz account from Settings. */
+sealed interface ListenBrainzStatus {
+    data object Idle : ListenBrainzStatus
+    data object Connecting : ListenBrainzStatus
+    data class Error(val message: String) : ListenBrainzStatus
+}
 
 @HiltViewModel
 class SettingsViewModel @Inject constructor(
@@ -27,7 +39,43 @@ class SettingsViewModel @Inject constructor(
     private val favoriteSyncManager: FavoriteDownloadSyncManager,
     private val imageCache: ImageCacheManager,
     private val streamCache: StreamCache,
+    private val listenBrainzAccount: ListenBrainzAccount,
+    private val listenBrainz: ListenBrainzScrobbler,
 ) : ViewModel() {
+
+    /** The connected ListenBrainz account, null when not connected. */
+    val listenBrainzConnection: StateFlow<ListenBrainzConnection?> = listenBrainzAccount.connection
+
+    /** Listens recorded but not yet sent (offline, or waiting to batch on mobile data). */
+    val pendingListens = listenBrainz.pendingCount
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), 0)
+
+    private val _listenBrainzStatus = MutableStateFlow<ListenBrainzStatus>(ListenBrainzStatus.Idle)
+    val listenBrainzStatus: StateFlow<ListenBrainzStatus> = _listenBrainzStatus.asStateFlow()
+
+    fun connectListenBrainz(token: String) {
+        val trimmed = token.trim()
+        if (trimmed.isEmpty()) return
+        viewModelScope.launch {
+            _listenBrainzStatus.value = ListenBrainzStatus.Connecting
+            _listenBrainzStatus.value = try {
+                if (listenBrainz.connect(trimmed) != null) {
+                    ListenBrainzStatus.Idle
+                } else {
+                    ListenBrainzStatus.Error("ListenBrainz didn't accept that token.")
+                }
+            } catch (_: IOException) {
+                ListenBrainzStatus.Error("Couldn't reach ListenBrainz. Check your connection.")
+            }
+        }
+    }
+
+    fun disconnectListenBrainz() {
+        viewModelScope.launch {
+            listenBrainz.disconnect()
+            _listenBrainzStatus.value = ListenBrainzStatus.Idle
+        }
+    }
 
     val streamSettings = settingsStore.streamSettings
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), StreamSettings())
@@ -45,6 +93,7 @@ class SettingsViewModel @Inject constructor(
 
     init {
         refreshStreamCacheUsage()
+        viewModelScope.launch(Dispatchers.IO) { listenBrainzAccount.load() }
     }
 
     val downloadSettings = settingsStore.downloadSettings

@@ -19,7 +19,17 @@ import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.PasswordVisualTransformation
+import pt.aguiarvieira.jellymusic.data.listenbrainz.ListenBrainzConnection
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -71,6 +81,9 @@ fun SettingsScreen(
     val replayGain by viewModel.replayGainSettings.collectAsStateWithLifecycle()
     val downloadFavorites by viewModel.downloadFavorites.collectAsStateWithLifecycle()
     val downloadFavoritesOnMetered by viewModel.downloadFavoritesOnMetered.collectAsStateWithLifecycle()
+    val listenBrainzConnection by viewModel.listenBrainzConnection.collectAsStateWithLifecycle()
+    val listenBrainzStatus by viewModel.listenBrainzStatus.collectAsStateWithLifecycle()
+    val pendingListens by viewModel.pendingListens.collectAsStateWithLifecycle()
     val context = LocalContext.current
 
     Scaffold(
@@ -366,6 +379,16 @@ fun SettingsScreen(
 
             HorizontalDivider()
 
+            ListenBrainzSection(
+                connection = listenBrainzConnection,
+                status = listenBrainzStatus,
+                pendingListens = pendingListens,
+                onConnect = viewModel::connectListenBrainz,
+                onDisconnect = viewModel::disconnectListenBrainz,
+            )
+
+            HorizontalDivider()
+
             // Changelog and About are always the last two entries (changelog first). See CLAUDE.md.
             SettingsNavRow(
                 icon = Icons.Filled.History,
@@ -439,6 +462,101 @@ private fun QualityControls(
         }
     }
 }
+
+/**
+ * Connects a ListenBrainz account with the user's token, or shows the connected account. The token
+ * field stays available when the server has started rejecting the stored token, to replace it.
+ */
+@Composable
+private fun ListenBrainzSection(
+    connection: ListenBrainzConnection?,
+    status: ListenBrainzStatus,
+    pendingListens: Int,
+    onConnect: (String) -> Unit,
+    onDisconnect: () -> Unit,
+) {
+    val uriHandler = LocalUriHandler.current
+    var token by rememberSaveable { mutableStateOf("") }
+    val connecting = status is ListenBrainzStatus.Connecting
+    // Once a token is accepted, don't keep it around in the (hidden) field.
+    LaunchedEffect(connection) { if (connection != null && !connection.tokenRejected) token = "" }
+
+    Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
+        Text(
+            text = "Scrobbling",
+            style = MaterialTheme.typography.titleMedium,
+            color = MaterialTheme.colorScheme.primary,
+        )
+        if (connection != null) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text("ListenBrainz", style = MaterialTheme.typography.bodyLarge)
+                    Text(
+                        text = "Connected as ${connection.userName}" +
+                            if (pendingListens > 0) {
+                                "\n$pendingListens ${if (pendingListens == 1) "listen" else "listens"} waiting to be sent"
+                            } else {
+                                ""
+                            },
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                TextButton(onClick = onDisconnect) { Text("Disconnect") }
+            }
+            if (connection.tokenRejected) {
+                Text(
+                    text = "ListenBrainz no longer accepts this token, so listens are kept on the device. " +
+                        "Paste a new token to resume.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.error,
+                )
+            }
+        } else {
+            Column {
+                Text("ListenBrainz", style = MaterialTheme.typography.bodyLarge)
+                Text(
+                    text = "Record what you listen to on your ListenBrainz profile. Listens made offline " +
+                        "are sent once you're back online.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        }
+
+        if (connection == null || connection.tokenRejected) {
+            OutlinedTextField(
+                value = token,
+                onValueChange = { token = it },
+                label = { Text("User token") },
+                singleLine = true,
+                enabled = !connecting,
+                visualTransformation = PasswordVisualTransformation(),
+                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
+                keyboardActions = KeyboardActions(onDone = { onConnect(token) }),
+                isError = status is ListenBrainzStatus.Error,
+                supportingText = {
+                    Text((status as? ListenBrainzStatus.Error)?.message ?: "Find it on your ListenBrainz settings page.")
+                },
+                modifier = Modifier.fillMaxWidth(),
+            )
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
+            ) {
+                TextButton(onClick = { uriHandler.openUri(LISTENBRAINZ_SETTINGS_URL) }) { Text("Get token") }
+                Button(onClick = { onConnect(token) }, enabled = !connecting && token.isNotBlank()) {
+                    Text(if (connecting) "Connecting…" else "Connect")
+                }
+            }
+        }
+    }
+}
+
+private const val LISTENBRAINZ_SETTINGS_URL = "https://listenbrainz.org/settings/"
 
 private fun formatBytes(bytes: Long): String = when {
     bytes >= 1L shl 30 -> "%.1f GB".format(bytes / (1L shl 30).toDouble())

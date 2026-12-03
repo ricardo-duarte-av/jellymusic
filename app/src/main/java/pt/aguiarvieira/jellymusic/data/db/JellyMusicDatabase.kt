@@ -13,8 +13,9 @@ import androidx.room.TypeConverters
         CachedArtistEntity::class,
         CachedPlaylistEntity::class,
         AlbumGainEntity::class,
+        PendingListenEntity::class,
     ],
-    version = 12,
+    version = 13,
     exportSchema = true,
 )
 @TypeConverters(Converters::class)
@@ -23,4 +24,5 @@ abstract class JellyMusicDatabase : RoomDatabase() {
     abstract fun downloadDao(): DownloadDao
     abstract fun browseCacheDao(): BrowseCacheDao
     abstract fun albumGainDao(): AlbumGainDao
+    abstract fun pendingListenDao(): PendingListenDao
 }

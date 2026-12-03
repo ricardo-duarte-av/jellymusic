@@ -49,6 +49,7 @@ import kotlinx.coroutines.withTimeoutOrNull
 import org.jellyfin.sdk.model.api.PlayMethod
 import pt.aguiarvieira.jellymusic.BuildConfig
 import pt.aguiarvieira.jellymusic.MainActivity
+import pt.aguiarvieira.jellymusic.data.listenbrainz.ListenBrainzScrobbler
 import pt.aguiarvieira.jellymusic.data.settings.QueueStore
 import pt.aguiarvieira.jellymusic.data.settings.SettingsStore
 import pt.aguiarvieira.jellymusic.domain.model.PersistedQueue
@@ -139,6 +140,12 @@ class PlaybackService : MediaLibraryService() {
     lateinit var streamCache: StreamCache
 
     @Inject
+    lateinit var listenScrobbler: ListenBrainzScrobbler
+
+    /** Records ListenBrainz listens (a no-op until an account is connected in Settings). */
+    private val listenTracker by lazy { ListenTracker(listenScrobbler, serviceScope) { player.isPlaying } }
+
+    @Inject
     lateinit var authRepository: pt.aguiarvieira.jellymusic.domain.repository.AuthRepository
 
     @Inject
@@ -222,7 +229,10 @@ class PlaybackService : MediaLibraryService() {
             reportedItemId?.let { playbackReporter.reportProgress(it, lastPositionMs, !isPlaying, currentPlayMethod()) }
             setProgressReporting(isPlaying)
             // A pause is when the resume point matters; don't leave it sitting in a mobile-data batch.
-            if (!isPlaying) playbackReporter.flush()
+            if (!isPlaying) {
+                playbackReporter.flush()
+                listenScrobbler.flush()
+            }
         }
 
         override fun onPlaybackStateChanged(playbackState: Int) {
@@ -617,6 +627,7 @@ class PlaybackService : MediaLibraryService() {
                 it.addAudioOffloadListener(audioPathLogger)
                 it.addAnalyticsListener(audioPathLogger)
                 it.addListener(reporterListener)
+                it.addListener(listenTracker)
                 it.addListener(modeListener)
                 it.addListener(widgetListener)
                 it.addListener(gainListener)
@@ -638,6 +649,7 @@ class PlaybackService : MediaLibraryService() {
         target.removeAudioOffloadListener(audioPathLogger)
         target.removeAnalyticsListener(audioPathLogger)
         target.removeListener(reporterListener)
+        target.removeListener(listenTracker)
         target.removeListener(modeListener)
         target.removeListener(widgetListener)
         target.removeListener(gainListener)
@@ -743,7 +755,10 @@ class PlaybackService : MediaLibraryService() {
         // Keep queued items' recorded quality in line with what the streaming cache picks, and send
         // any batched Jellyfin reports whenever it powers the radio up for a download anyway.
         serviceScope.launch { streamCache.pins.collect { player.applyPinnedQualities(it) } }
-        streamCache.onFetchStarted = { playbackReporter.flush() }
+        streamCache.onFetchStarted = {
+            playbackReporter.flush()
+            listenScrobbler.flush()
+        }
 
         // The progress-report heartbeat is started/stopped by onIsPlayingChanged (see reporterListener)
         // so it only ticks while audio is actually playing — no periodic wakeup sitting paused/stopped.
@@ -834,6 +849,7 @@ class PlaybackService : MediaLibraryService() {
         replayGainStatus.publish(null)
         reportedItemId?.let { playbackReporter.reportStop(it, player.currentPosition) }
         playbackReporter.flush()
+        listenTracker.finish()
         streamCache.onFetchStarted = null
         streamCache.setWindow(emptyList())
         // Final snapshot before teardown, so the stored resume point is the position we actually

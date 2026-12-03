@@ -18,7 +18,10 @@ val CHANGELOG: List<ChangelogVersion> = listOf(
     ChangelogVersion(
         version = null,
         date = null,
-        changes = emptyList(),
+        changes = listOf(
+            "Added ListenBrainz scrobbling (Settings → Scrobbling). Listens made offline are kept and " +
+                "sent once you're back online.",
+        ),
     ),
     ChangelogVersion(
         version = "0.1.99",
