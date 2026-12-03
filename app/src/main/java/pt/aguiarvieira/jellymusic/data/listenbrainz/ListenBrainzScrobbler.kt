@@ -96,32 +96,34 @@ class ListenBrainzScrobbler @Inject constructor(
     suspend fun submitPending(): Boolean = submitMutex.withLock { submitQueued() }
 
     private suspend fun submitQueued(): Boolean {
-        val connection = account.load() ?: return true
-        if (connection.tokenRejected) return true
-        var batch = dao.oldest(BATCH_SIZE)
-        while (batch.isNotEmpty()) {
-            when (api.submitListens(connection.token, batch.map { it.toListen() })) {
-                SubmitResult.Ok -> dao.delete(batch.map { it.id })
-                SubmitResult.Unauthorized -> {
-                    account.markTokenRejected()
-                    return true
+        val connection = account.load()?.takeUnless { it.tokenRejected } ?: return true
+        var outcome: SubmitResult = SubmitResult.Ok
+        while (outcome == SubmitResult.Ok) {
+            val batch = dao.oldest(BATCH_SIZE)
+            if (batch.isEmpty()) break
+            outcome = when (val result = api.submitListens(connection.token, batch.map { it.toListen() })) {
+                SubmitResult.Ok -> {
+                    dao.delete(batch.map { it.id })
+                    result
                 }
                 // Something in the batch is malformed: send one at a time and drop only the bad ones.
-                SubmitResult.Rejected -> for (listen in batch) {
-                    when (api.submitListens(connection.token, listOf(listen.toListen()))) {
-                        SubmitResult.Ok, SubmitResult.Rejected -> dao.delete(listOf(listen.id))
-                        SubmitResult.Unauthorized -> {
-                            account.markTokenRejected()
-                            return true
-                        }
-                        SubmitResult.Retry -> return false
-                    }
-                }
-                SubmitResult.Retry -> return false
+                SubmitResult.Rejected -> submitOneByOne(connection.token, batch)
+                else -> result
             }
-            batch = dao.oldest(BATCH_SIZE)
         }
-        return true
+        if (outcome == SubmitResult.Unauthorized) account.markTokenRejected()
+        return outcome != SubmitResult.Retry
+    }
+
+    /** Sends [batch] a listen at a time, dropping any the server refuses. Stops at the first other failure. */
+    private suspend fun submitOneByOne(token: String, batch: List<PendingListenEntity>): SubmitResult {
+        for (listen in batch) {
+            when (val result = api.submitListens(token, listOf(listen.toListen()))) {
+                SubmitResult.Ok, SubmitResult.Rejected -> dao.delete(listOf(listen.id))
+                else -> return result
+            }
+        }
+        return SubmitResult.Ok
     }
 
     /** Checks [token] and, if valid, connects that account. Returns the username, or null if invalid. */
