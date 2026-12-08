@@ -18,6 +18,11 @@ val CHANGELOG: List<ChangelogVersion> = listOf(
     ChangelogVersion(
         version = null,
         date = null,
+        changes = emptyList(),
+    ),
+    ChangelogVersion(
+        version = "0.1.101",
+        date = "08/12/2026",
         changes = listOf(
             "Subsonic support: connect to Navidrome, Gonic and other (Open)Subsonic servers. The connect " +
                 "screen detects the server type. Browsing, search, favourites, lyrics, ReplayGain, " +
