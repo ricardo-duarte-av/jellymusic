@@ -717,7 +717,8 @@ fun PlaylistDetailScreen(
         trackStatuses = trackStatuses,
         onRequestDownload = { pendingDownload = DownloadTarget.TrackItem(it) },
         onRemoveTrack = downloadsViewModel::removeTrack,
-        favorite = isFavorite,
+        // Null hides the heart: some servers (Subsonic) can't favourite playlists.
+        favorite = isFavorite.takeIf { viewModel.canFavorite },
         onToggleFavorite = { viewModel.toggleFavorite() },
         onToggleTrackFavorite = viewModel::toggleTrackFavorite,
     )

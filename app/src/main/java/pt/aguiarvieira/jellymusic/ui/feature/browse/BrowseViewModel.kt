@@ -8,6 +8,7 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
@@ -18,6 +19,7 @@ import pt.aguiarvieira.jellymusic.data.settings.SettingsStore
 import pt.aguiarvieira.jellymusic.domain.model.Album
 import pt.aguiarvieira.jellymusic.domain.model.AlbumSort
 import pt.aguiarvieira.jellymusic.domain.model.Artist
+import pt.aguiarvieira.jellymusic.domain.model.BackendCapabilities
 import pt.aguiarvieira.jellymusic.domain.model.MusicLibrary
 import pt.aguiarvieira.jellymusic.domain.model.Playlist
 import pt.aguiarvieira.jellymusic.domain.repository.LibraryRepository
@@ -57,6 +59,12 @@ class BrowseViewModel @Inject constructor(
 
     private val _state = MutableStateFlow(BrowseUiState())
     val state = _state.asStateFlow()
+
+    /** What the server supports: which sorts to offer, whether playlists can be favourites, … */
+    val capabilities: StateFlow<BackendCapabilities> = musicRepository.capabilities
+
+    // A server that can't favourite playlists would show an empty list under the favourites filter.
+    private val canFavoritePlaylists: Boolean get() = capabilities.value.playlistFavorites
 
     private val albumQuery = MutableStateFlow(
         AlbumQuery(MusicLibrary.ALL_ID, AlbumSort.DEFAULT, false),
@@ -165,7 +173,7 @@ class BrowseViewModel @Inject constructor(
         val favoritesOnly = _state.value.favoritesOnly
         viewModelScope.launch {
             _state.update {
-                it.copy(playlists = musicRepository.getPlaylists(libraryId, favoritesOnly).toContentState())
+                it.copy(playlists = musicRepository.getPlaylists(libraryId, favoritesOnly && canFavoritePlaylists).toContentState())
             }
         }
     }
@@ -194,7 +202,7 @@ class BrowseViewModel @Inject constructor(
         val favoritesOnly = _state.value.favoritesOnly
         viewModelScope.launch {
             _state.update { it.copy(refreshing = true) }
-            val playlists = musicRepository.getPlaylists(libraryId, favoritesOnly).toContentState()
+            val playlists = musicRepository.getPlaylists(libraryId, favoritesOnly && canFavoritePlaylists).toContentState()
             _state.update { it.copy(playlists = playlists, refreshing = false) }
         }
     }

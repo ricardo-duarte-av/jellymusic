@@ -7,6 +7,8 @@ data class Album(
     val year: Int?,
     val artworkUrl: String?,
     val isFavorite: Boolean = false,
+    /** The user's 1–5 star rating, null when unrated (servers with ratings only). */
+    val userRating: Int? = null,
 )
 
 data class Artist(
@@ -43,8 +45,10 @@ data class Track(
     val normalizationGainDb: Float? = null,
     /** Original audio-stream details, populated only when the query requested MediaSources. */
     val audioInfo: TrackAudioInfo? = null,
-    /** Whether this item is in the user's Jellyfin favourites (needs a query with UserData). */
+    /** Whether this item is in the user's favourites (needs a query with UserData on Jellyfin). */
     val isFavorite: Boolean = false,
+    /** The user's 1–5 star rating, null when unrated (servers with ratings only). */
+    val userRating: Int? = null,
 )
 
 /** Combined results of a library search, grouped by content type. */

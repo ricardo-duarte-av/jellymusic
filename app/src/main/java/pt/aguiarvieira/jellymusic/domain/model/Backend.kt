@@ -21,8 +21,12 @@ data class BackendCapabilities(
     val folders: Boolean = false,
     val quickConnect: Boolean = true,
     val transcodeCodecs: List<AudioCodec> = AudioCodec.entries,
+    /** Per-server wording for a sort (e.g. Subsonic's "highest" is the user's own rating). */
+    val sortLabels: Map<AlbumSort, String> = emptyMap(),
 ) {
     fun isReversible(sort: AlbumSort): Boolean = sort in reversibleSorts
+
+    fun label(sort: AlbumSort): String = sortLabels[sort] ?: sort.label
 
     companion object {
         val JELLYFIN = BackendCapabilities(serverType = ServerType.JELLYFIN)

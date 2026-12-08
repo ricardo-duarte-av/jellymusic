@@ -1,0 +1,344 @@
+{
+ "subsonic-response": {
+  "status": "ok",
+  "version": "1.16.1",
+  "type": "gonic",
+  "serverVersion": "0.23.0",
+  "openSubsonic": true,
+  "artists": {
+   "ignoredArticles": "",
+   "index": [
+    {
+     "name": "a",
+     "artist": [
+      {
+       "id": "ar-1912",
+       "name": "Abrunhosa, Pedro e Bandem\u00f3nio",
+       "coverArt": "al-1187",
+       "albumCount": 1,
+       "musicBrainzId": "",
+       "disambiguation": "",
+       "roles": [
+        "albumartist"
+       ]
+      },
+      {
+       "id": "ar-1513",
+       "name": "Ace of Base",
+       "coverArt": "al-800",
+       "albumCount": 1,
+       "musicBrainzId": "d4a1404d-e00c-4bac-b3ba-e3557f6468d6",
+       "disambiguation": "",
+       "roles": [
+        "albumartist",
+        "artist"
+       ]
+      },
+      {
+       "id": "ar-21",
+       "name": "Adam Skorupa & Krzysztof Wierzynkiewicz",
+       "coverArt": "al-6",
+       "albumCount": 2,
+       "musicBrainzId": "15959905-a235-4701-9991-79921bc2851e",
+       "disambiguation": "",
+       "roles": [
+        "albumartist",
+        "artist",
+        "composer"
+       ]
+      },
+      {
+       "id": "ar-26",
+       "name": "Akinori Minami",
+       "coverArt": "al-11",
+       "albumCount": 1,
+       "musicBrainzId": "83aa8c86-6569-40ca-8f6b-6f8e21d57994",
+       "disambiguation": "",
+       "roles": [
+        "albumartist",
+        "artist"
+       ]
+      },
+      {
+       "id": "ar-29",
+       "name": "Alex Catana, Jon Richards, Alex Jordon, Sergey Neiss & Vladislav Saturian",
+       "coverArt": "al-13",
+       "albumCount": 1,
+       "musicBrainzId": "4fe1a383-ff0f-4364-82b8-2271be0b9da9",
+       "disambiguation": "",
+       "roles": [
+        "albumartist",
+        "artist",
+        "composer"
+       ]
+      },
+      {
+       "id": "ar-37",
+       "name": "Alex Roe",
+       "coverArt": "al-16",
+       "albumCount": 3,
+       "musicBrainzId": "c677e0c5-77b2-48a8-aeb4-7dfabb1cd9fa",
+       "disambiguation": "",
+       "roles": [
+        "albumartist",
+        "arranger",
+        "artist"
+       ]
+      },
+      {
+       "id": "ar-38",
+       "name": "Alexander Brandon & Michiel van den Bos",
+       "coverArt": "al-639",
+       "albumCount": 1,
+       "musicBrainzId": "21848b19-5a20-4a58-b168-0b5f95524cdc",
+       "disambiguation": "",
+       "roles": [
+        "albumartist",
+        "artist",
+        "composer"
+       ]
+      },
+      {
+       "id": "ar-1297",
+       "name": "Alexandre Desplat",
+       "coverArt": "al-691",
+       "albumCount": 2,
+       "musicBrainzId": "391846f7-f09f-470c-b188-c16b3a2022e4",
+       "disambiguation": "",
+       "roles": [
+        "albumartist",
+        "artist",
+        "composer"
+       ]
+      },
+      {
+       "id": "ar-41",
+       "name": "Alexey Omelchuk",
+       "coverArt": "al-20",
+       "albumCount": 1,
+       "musicBrainzId": "b496f74c-0218-406f-a8be-7cf9ccf10db3",
+       "disambiguation": "",
+       "roles": [
+        "albumartist",
+        "artist"
+       ]
+      },
+      {
+       "id": "ar-1517",
+       "name": "Ana Moura",
+       "coverArt": "al-806",
+       "albumCount": 7,
+       "musicBrainzId": "b5954bc9-bd18-4064-a17a-1ad719e617a5",
+       "disambiguation": "",
+       "roles": [
+        "albumartist",
+        "artist",
+        "composer"
+       ]
+      },
+      {
+       "id": "ar-42",
+       "name": "Andrew Luchanko, Kyrylo Borisov, Yaroslav Odrin & Valentine Parkhomenko",
+       "coverArt": "al-22",
+       "albumCount": 1,
+       "musicBrainzId": "0f6ee55f-9a06-4b7f-96eb-3c2bb4763877",
+       "disambiguation": "",
+       "roles": [
+        "albumartist",
+        "artist"
+       ]
+      },
+      {
+       "id": "ar-46",
+       "name": "Andrew Prahlow",
+       "coverArt": "al-24",
+       "albumCount": 1,
+       "musicBrainzId": "e4724dd1-9c39-455f-a599-1131e1676508",
+       "disambiguation": "",
+       "roles": [
+        "albumartist",
+        "artist"
+       ]
+      },
+      {
+       "id": "ar-1580",
+       "name": "Apashe",
+       "coverArt": "al-816",
+       "albumCount": 9,
+       "musicBrainzId": "ce0724ab-2d63-415b-bbb1-839f97bb771a",
+       "disambiguation": "",
+       "roles": [
+        "albumartist",
+        "artist"
+       ]
+      },
+      {
+       "id": "ar-1584",
+       "name": "Apollo 440",
+       "coverArt": "al-826",
+       "albumCount": 5,
+       "musicBrainzId": "1ff10dff-7ac7-4e53-bc02-d5c3cbd8448b",
+       "disambiguation": "",
+       "roles": [
+        "albumartist",
+        "artist"
+       ]
+      },
+      {
+       "id": "ar-1",
+       "name": "ATLUS Sound Team",
+       "coverArt": "al-4",
+       "albumCount": 2,
+       "musicBrainzId": "37e85ee8-366a-4f17-a011-de94b6632408",
+       "disambiguation": "",
+       "roles": [
+        "albumartist",
+        "composer"
+       ]
+      },
+      {
+       "id": "ar-47",
+       "name": "Austin Wintory",
+       "coverArt": "al-26",
+       "albumCount": 2,
+       "musicBrainzId": "78f15956-c5e1-46d6-a46b-fa6f46681ec8",
+       "disambiguation": "",
+       "roles": [
+        "albumartist",
+        "arranger",
+        "artist",
+        "composer"
+       ]
+      }
+     ]
+    },
+    {
+     "name": "b",
+     "artist": [
+      {
+       "id": "ar-49",
+       "name": "Bear McCreary",
+       "coverArt": "al-30",
+       "albumCount": 2,
+       "musicBrainzId": "78192f3c-607b-4190-a02b-8e036887b9a7",
+       "disambiguation": "",
+       "roles": [
+        "albumartist",
+        "artist",
+        "composer"
+       ]
+      },
+      {
+       "id": "ar-51",
+       "name": "Ben Prunty",
+       "albumCount": 1,
+       "musicBrainzId": "b16057eb-b7aa-4306-8f3e-430eec1f5a01",
+       "disambiguation": "",
+       "roles": [
+        "albumartist",
+        "artist",
+        "composer"
+       ]
+      },
+      {
+       "id": "ar-52",
+       "name": "Berlinist",
+       "albumCount": 1,
+       "musicBrainzId": "fdfb2dad-fb50-45f1-981c-1f9e45a921c2",
+       "disambiguation": "",
+       "roles": [
+        "albumartist",
+        "artist"
+       ]
+      },
+      {
+       "id": "ar-1585",
+       "name": "Bezegol",
+       "coverArt": "al-832",
+       "albumCount": 3,
+       "musicBrainzId": "5094c31f-cdc8-43f2-b3b2-f7c09d2f3cdd",
+       "disambiguation": "",
+       "roles": [
+        "albumartist",
+        "artist",
+        "composer"
+       ]
+      },
+      {
+       "id": "ar-1589",
+       "name": "Blondie",
+       "coverArt": "al-847",
+       "albumCount": 15,
+       "musicBrainzId": "4d2956d1-a3f7-44bb-9a41-67563e1a0c94",
+       "disambiguation": "",
+       "roles": [
+        "albumartist",
+        "artist"
+       ]
+      },
+      {
+       "id": "ar-53",
+       "name": "Bobby Prince",
+       "coverArt": "al-36",
+       "albumCount": 1,
+       "musicBrainzId": "0b27f6b8-96db-465e-a94e-5184f63e8fad",
+       "disambiguation": "",
+       "roles": [
+        "albumartist",
+        "artist",
+        "composer"
+       ]
+      },
+      {
+       "id": "ar-54",
+       "name": "Borislav Slavov",
+       "coverArt": "al-38",
+       "albumCount": 1,
+       "musicBrainzId": "ec62bda5-4563-4db4-bdb7-9ab6bde8f29b",
+       "disambiguation": "",
+       "roles": [
+        "albumartist",
+        "artist"
+       ]
+      },
+      {
+       "id": "ar-55",
+       "name": "Brad Derrick",
+       "coverArt": "al-42",
+       "albumCount": 8,
+       "musicBrainzId": "36b352d3-83f9-490f-becd-187b1ce8763d",
+       "disambiguation": "",
+       "roles": [
+        "albumartist",
+        "artist"
+       ]
+      },
+      {
+       "id": "ar-57",
+       "name": "Brian Trifon, Lennie Moore, Paul Lipson & Tom Salta",
+       "albumCount": 1,
+       "musicBrainzId": "0919a678-1057-4ce3-9d0d-0e1d21603ea8",
+       "disambiguation": "",
+       "roles": [
+        "albumartist",
+        "artist"
+       ]
+      },
+      {
+       "id": "ar-60",
+       "name": "Bullmark",
+       "coverArt": "al-51",
+       "albumCount": 1,
+       "musicBrainzId": "a9ad0397-ed0e-46bb-bbd1-2ba15aa2889a",
+       "disambiguation": "",
+       "roles": [
+        "albumartist",
+        "artist"
+       ]
+      }
+     ]
+    }
+   ]
+  }
+ }
+}

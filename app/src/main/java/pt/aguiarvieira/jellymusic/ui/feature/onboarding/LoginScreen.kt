@@ -140,12 +140,14 @@ fun LoginScreen(
                     }
                 }
 
-                OutlinedButton(
-                    onClick = viewModel::startQuickConnect,
-                    enabled = !state.loading,
-                    modifier = Modifier.fillMaxWidth(),
-                ) {
-                    Text("Use Quick Connect")
+                if (state.quickConnectAvailable) {
+                    OutlinedButton(
+                        onClick = viewModel::startQuickConnect,
+                        enabled = !state.loading,
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        Text("Use Quick Connect")
+                    }
                 }
             }
         }

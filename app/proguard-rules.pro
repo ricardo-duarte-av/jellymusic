@@ -49,3 +49,7 @@
 # Keep the widget + its receiver un-shrunk/un-renamed so updateAll() resolves and re-renders the
 # right provider when PlaybackService mirrors player state into the widget's DataStore.
 -keep class pt.aguiarvieira.jellymusic.widget.** { *; }
+
+# ---- Subsonic API models (kotlinx.serialization, decoded by name) ----
+-keep class pt.aguiarvieira.jellymusic.data.subsonic.**Dto { *; }
+-keep class pt.aguiarvieira.jellymusic.data.subsonic.**Dto$$serializer { *; }

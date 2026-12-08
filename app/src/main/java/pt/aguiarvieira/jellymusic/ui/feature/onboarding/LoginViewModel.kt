@@ -5,6 +5,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import androidx.navigation.toRoute
 import pt.aguiarvieira.jellymusic.domain.model.Server
+import pt.aguiarvieira.jellymusic.domain.model.ServerType
 import pt.aguiarvieira.jellymusic.domain.repository.AuthRepository
 import pt.aguiarvieira.jellymusic.ui.navigation.Routes
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -19,6 +20,8 @@ import javax.inject.Inject
 
 data class LoginUiState(
     val serverName: String = "",
+    /** Quick Connect is a Jellyfin feature; Subsonic servers only take a password. */
+    val quickConnectAvailable: Boolean = true,
     val username: String = "",
     val password: String = "",
     val loading: Boolean = false,
@@ -34,9 +37,17 @@ class LoginViewModel @Inject constructor(
 ) : ViewModel() {
 
     private val args = savedStateHandle.toRoute<Routes.Login>()
-    private val server = Server(id = args.serverId, name = args.serverName, address = args.serverAddress)
+    private val server = Server(
+        id = args.serverId,
+        name = args.serverName,
+        address = args.serverAddress,
+        type = runCatching { ServerType.valueOf(args.serverType) }.getOrDefault(ServerType.JELLYFIN),
+        flavor = args.serverFlavor,
+    )
 
-    private val _state = MutableStateFlow(LoginUiState(serverName = server.name))
+    private val _state = MutableStateFlow(
+        LoginUiState(serverName = server.name, quickConnectAvailable = server.type == ServerType.JELLYFIN),
+    )
     val state = _state.asStateFlow()
 
     private var quickConnectJob: Job? = null
@@ -92,7 +103,8 @@ class LoginViewModel @Inject constructor(
     }
 
     private fun Throwable.friendlyMessage(): String = when {
-        message?.contains("401") == true -> "Incorrect username or password"
+        message?.contains("401") == true || message?.contains("error 40:") == true ->
+            "Incorrect username or password"
         else -> message ?: "Sign-in failed"
     }
 

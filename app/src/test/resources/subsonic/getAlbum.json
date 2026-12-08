@@ -1,0 +1,247 @@
+{
+ "subsonic-response": {
+  "status": "ok",
+  "version": "1.16.1",
+  "type": "gonic",
+  "serverVersion": "0.23.0",
+  "openSubsonic": true,
+  "album": {
+   "id": "al-184",
+   "created": "2026-06-20T22:38:04.531253994Z",
+   "artistId": "ar-250",
+   "artist": "Jack Wall",
+   "artists": [
+    {
+     "id": "ar-250",
+     "name": "Jack Wall"
+    }
+   ],
+   "displayArtist": "Jack Wall",
+   "title": "Myst III: Exile (The Soundtrack)",
+   "album": "Myst III: Exile (The Soundtrack)",
+   "coverArt": "al-184",
+   "name": "Myst III: Exile (The Soundtrack)",
+   "songCount": 30,
+   "duration": 3537,
+   "playCount": 0,
+   "played": "",
+   "genre": "Electronic",
+   "genres": [
+    {
+     "name": "Electronic"
+    }
+   ],
+   "year": 2001,
+   "song": [
+    {
+     "id": "tr-3350",
+     "album": "Myst III: Exile (The Soundtrack)",
+     "albumId": "al-184",
+     "artist": "Jack Wall",
+     "artistId": "ar-250",
+     "artists": [
+      {
+       "id": "ar-250",
+       "name": "Jack Wall"
+      }
+     ],
+     "displayArtist": "Jack Wall",
+     "albumArtists": [
+      {
+       "id": "ar-250",
+       "name": "Jack Wall"
+      }
+     ],
+     "displayAlbumArtist": "Jack Wall",
+     "contributors": [
+      {
+       "role": "composer",
+       "artist": {
+        "id": "ar-250",
+        "name": "Jack Wall"
+       }
+      }
+     ],
+     "displayComposer": "Jack Wall",
+     "bitRate": 723,
+     "contentType": "audio/flac",
+     "coverArt": "tr-3350",
+     "created": "2026-06-20T22:38:04.531253994Z",
+     "duration": 262,
+     "genre": "Electronic",
+     "genres": [
+      {
+       "name": "Electronic"
+      }
+     ],
+     "isDir": false,
+     "isVideo": false,
+     "parent": "al-184",
+     "path": "Jack Wall/Myst III_ Exile (The Soundtrack)/01 Main Theme.flac",
+     "size": 23946751,
+     "suffix": "flac",
+     "title": "Main Theme",
+     "track": 1,
+     "discNumber": 1,
+     "type": "music",
+     "mediaType": "song",
+     "year": 2001,
+     "musicBrainzId": "a86938c0-bfa1-4a5a-925f-641a2f0777e4",
+     "isrc": [
+      "TCAEZ2003165"
+     ],
+     "replayGain": {
+      "trackGain": -4.08,
+      "trackPeak": 0.965942,
+      "albumGain": -4.14,
+      "albumPeak": 0.972443
+     },
+     "played": ""
+    },
+    {
+     "id": "tr-3351",
+     "album": "Myst III: Exile (The Soundtrack)",
+     "albumId": "al-184",
+     "artist": "Jack Wall",
+     "artistId": "ar-250",
+     "artists": [
+      {
+       "id": "ar-250",
+       "name": "Jack Wall"
+      }
+     ],
+     "displayArtist": "Jack Wall",
+     "albumArtists": [
+      {
+       "id": "ar-250",
+       "name": "Jack Wall"
+      }
+     ],
+     "displayAlbumArtist": "Jack Wall",
+     "contributors": [
+      {
+       "role": "composer",
+       "artist": {
+        "id": "ar-250",
+        "name": "Jack Wall"
+       }
+      }
+     ],
+     "displayComposer": "Jack Wall",
+     "bitRate": 649,
+     "contentType": "audio/flac",
+     "coverArt": "tr-3351",
+     "created": "2026-06-20T22:38:15.651345859Z",
+     "duration": 114,
+     "genre": "Electronic",
+     "genres": [
+      {
+       "name": "Electronic"
+      }
+     ],
+     "isDir": false,
+     "isVideo": false,
+     "parent": "al-184",
+     "path": "Jack Wall/Myst III_ Exile (The Soundtrack)/02 Opening Titles.flac",
+     "size": 9496473,
+     "suffix": "flac",
+     "title": "Opening Titles",
+     "track": 2,
+     "discNumber": 1,
+     "type": "music",
+     "mediaType": "song",
+     "year": 2001,
+     "musicBrainzId": "cee453ff-ccce-4325-b6e9-c5420c95b226",
+     "isrc": [
+      "TCAEZ2003167"
+     ],
+     "replayGain": {
+      "trackGain": -4.19,
+      "trackPeak": 0.966095,
+      "albumGain": -4.14,
+      "albumPeak": 0.972443
+     },
+     "played": ""
+    },
+    {
+     "id": "tr-3352",
+     "album": "Myst III: Exile (The Soundtrack)",
+     "albumId": "al-184",
+     "artist": "Jack Wall",
+     "artistId": "ar-250",
+     "artists": [
+      {
+       "id": "ar-250",
+       "name": "Jack Wall"
+      }
+     ],
+     "displayArtist": "Jack Wall",
+     "albumArtists": [
+      {
+       "id": "ar-250",
+       "name": "Jack Wall"
+      }
+     ],
+     "displayAlbumArtist": "Jack Wall",
+     "contributors": [
+      {
+       "role": "composer",
+       "artist": {
+        "id": "ar-250",
+        "name": "Jack Wall"
+       }
+      }
+     ],
+     "displayComposer": "Jack Wall",
+     "bitRate": 699,
+     "contentType": "audio/flac",
+     "coverArt": "tr-3352",
+     "created": "2026-06-20T22:38:33.755495463Z",
+     "duration": 166,
+     "genre": "Electronic",
+     "genres": [
+      {
+       "name": "Electronic"
+      }
+     ],
+     "isDir": false,
+     "isVideo": false,
+     "parent": "al-184",
+     "path": "Jack Wall/Myst III_ Exile (The Soundtrack)/03 Atrus\u2019 Study.flac",
+     "size": 14819888,
+     "suffix": "flac",
+     "title": "Atrus\u2019 Study",
+     "track": 3,
+     "discNumber": 1,
+     "type": "music",
+     "mediaType": "song",
+     "year": 2001,
+     "musicBrainzId": "09a73d9f-59d0-4d0a-b7f5-82310a7ba479",
+     "isrc": [
+      "TCAEZ2003168"
+     ],
+     "replayGain": {
+      "trackGain": -1.61,
+      "trackPeak": 0.96048,
+      "albumGain": -4.14,
+      "albumPeak": 0.972443
+     },
+     "played": ""
+    }
+   ],
+   "isCompilation": false,
+   "releaseTypes": [
+    "Album",
+    "Soundtrack"
+   ],
+   "recordLabels": [
+    {
+     "name": "Ubisoft Entertainment"
+    }
+   ],
+   "discTitles": [],
+   "musicBrainzId": "01eda2bf-ec47-47c6-bd49-1c81d2b8866c",
+   "version": ""
+  }
+ }
+}

@@ -75,7 +75,7 @@ fun ConnectServerScreen(
         ) {
             Spacer(Modifier.height(24.dp))
             Text(
-                text = "Connect to Jellyfin",
+                text = "Connect to your server",
                 style = MaterialTheme.typography.displaySmallEmphasized,
                 color = MaterialTheme.colorScheme.primary,
             )
@@ -89,7 +89,8 @@ fun ConnectServerScreen(
                 value = state.manualInput,
                 onValueChange = viewModel::onManualInputChange,
                 label = { Text("Server address") },
-                placeholder = { Text("https://jellyfin.example.com") },
+                placeholder = { Text("https://music.example.com") },
+                supportingText = { Text("Jellyfin or Subsonic (Navidrome, Gonic, …)") },
                 singleLine = true,
                 // "Dumb" input: no autocorrect / auto-capitalization so e.g. "https://" is left
                 // exactly as typed (autocorrect would mangle it to "Https://").

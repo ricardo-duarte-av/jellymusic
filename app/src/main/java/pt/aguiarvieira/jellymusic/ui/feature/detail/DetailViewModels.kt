@@ -85,6 +85,9 @@ class PlaylistDetailViewModel @Inject constructor(
     private val args = savedStateHandle.toRoute<Routes.PlaylistDetail>()
     val title: String = args.playlistName
 
+    /** Whether the server can favourite playlists at all. */
+    val canFavorite: Boolean = musicRepository.capabilities.value.playlistFavorites
+
     private val _tracks = MutableStateFlow<ContentState<List<Track>>>(ContentState.Loading)
     val tracks = _tracks.asStateFlow()
 
@@ -98,8 +101,10 @@ class PlaylistDetailViewModel @Inject constructor(
         viewModelScope.launch {
             _tracks.value = musicRepository.getPlaylistTracks(args.playlistId).toContentState()
         }
-        viewModelScope.launch {
-            musicRepository.getFavorite(args.playlistId, ItemKind.PLAYLIST).onSuccess { _isFavorite.value = it }
+        if (canFavorite) {
+            viewModelScope.launch {
+                musicRepository.getFavorite(args.playlistId, ItemKind.PLAYLIST).onSuccess { _isFavorite.value = it }
+            }
         }
     }
 

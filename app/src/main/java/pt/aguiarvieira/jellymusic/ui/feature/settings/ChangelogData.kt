@@ -19,6 +19,9 @@ val CHANGELOG: List<ChangelogVersion> = listOf(
         version = null,
         date = null,
         changes = listOf(
+            "Subsonic support: connect to Navidrome, Gonic and other (Open)Subsonic servers. The connect " +
+                "screen detects the server type. Browsing, search, favourites, lyrics, ReplayGain, " +
+                "transcoding, downloads and Android Auto all work on Subsonic too.",
             "Added an Account entry in Settings with Sign out, so you can switch servers. Signing in " +
                 "to a different server clears the previous server's downloads and caches.",
         ),

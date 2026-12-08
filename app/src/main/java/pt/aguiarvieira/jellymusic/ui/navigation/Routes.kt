@@ -13,6 +13,9 @@ object Routes {
         val serverId: String?,
         val serverName: String,
         val serverAddress: String,
+        /** [pt.aguiarvieira.jellymusic.domain.model.ServerType] name. */
+        val serverType: String = "JELLYFIN",
+        val serverFlavor: String? = null,
     )
 
     /** The browse shell (Albums / Artists / Playlists) — the app's main surface. */

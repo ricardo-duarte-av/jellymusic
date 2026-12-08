@@ -54,6 +54,8 @@ fun AppNavHost(
                             serverId = server.id,
                             serverName = server.name,
                             serverAddress = server.address,
+                            serverType = server.type.name,
+                            serverFlavor = server.flavor,
                         ),
                     )
                 },

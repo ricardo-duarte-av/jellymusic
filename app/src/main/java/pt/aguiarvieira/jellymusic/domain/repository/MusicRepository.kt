@@ -6,6 +6,10 @@ import kotlinx.coroutines.flow.StateFlow
 import pt.aguiarvieira.jellymusic.domain.model.Album
 import pt.aguiarvieira.jellymusic.domain.model.AlbumSort
 import pt.aguiarvieira.jellymusic.domain.model.Artist
+import pt.aguiarvieira.jellymusic.domain.model.ArtistInfo
+import pt.aguiarvieira.jellymusic.domain.model.Folder
+import pt.aguiarvieira.jellymusic.domain.model.FolderContents
+import pt.aguiarvieira.jellymusic.domain.model.RemoteQueue
 import pt.aguiarvieira.jellymusic.domain.model.BackendCapabilities
 import pt.aguiarvieira.jellymusic.domain.model.ItemKind
 import pt.aguiarvieira.jellymusic.domain.model.Lyrics
@@ -18,6 +22,7 @@ import pt.aguiarvieira.jellymusic.domain.model.TrackAudioInfo
  * Reads music content from the active server session (Jellyfin or Subsonic). A `null` (or "all music") library id means
  * "search across every music library".
  */
+@Suppress("TooManyFunctions") // the app's single content API
 interface MusicRepository {
     /** What the active server supports; the UI hides the rest. */
     val capabilities: StateFlow<BackendCapabilities>
@@ -82,4 +87,31 @@ interface MusicRepository {
 
     /** Searches tracks/albums/artists/playlists in [libraryId] (or all music) for [query]. */
     suspend fun search(query: String, libraryId: String?): Result<SearchResults>
+
+    // --- Server-specific extras. Defaults mean "not supported"; check [capabilities] first. ---
+
+    /** Sets the user's 1–5 star rating on [itemId]; 0 clears it. */
+    suspend fun setRating(itemId: String, rating: Int): Result<Unit> = unsupported()
+
+    /** Biography and similar artists, or null when the server has nothing. */
+    suspend fun getArtistInfo(artistId: String): Result<ArtistInfo?> = Result.success(null)
+
+    /** A playable mix seeded by an artist (similar songs, top songs, or the artist's own tracks). */
+    suspend fun getArtistMix(artistId: String): Result<List<Track>> = unsupported()
+
+    /** Top-level folders of [libraryId] (or all music folders when null). */
+    suspend fun getFolderRoots(libraryId: String?): Result<List<Folder>> = unsupported()
+
+    /** One folder's subfolders and tracks. */
+    suspend fun getFolder(folderId: String): Result<FolderContents> = unsupported()
+
+    /** The queue saved on the server (by any client), or null when there is none. */
+    suspend fun getRemoteQueue(): Result<RemoteQueue?> = Result.success(null)
+
+    /** Saves the current queue on the server so other clients can pick it up. */
+    suspend fun saveRemoteQueue(trackIds: List<String>, currentId: String?, positionMs: Long): Result<Unit> =
+        Result.success(Unit)
 }
+
+private fun <T> unsupported(): Result<T> =
+    Result.failure(UnsupportedOperationException("Not supported by this server"))

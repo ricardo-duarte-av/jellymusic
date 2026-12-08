@@ -74,6 +74,7 @@ import androidx.paging.compose.itemKey
 import pt.aguiarvieira.jellymusic.domain.model.Album
 import pt.aguiarvieira.jellymusic.domain.model.AlbumDownloadStatus
 import pt.aguiarvieira.jellymusic.domain.model.AlbumSort
+import pt.aguiarvieira.jellymusic.domain.model.BackendCapabilities
 import pt.aguiarvieira.jellymusic.domain.model.MusicLibrary
 import pt.aguiarvieira.jellymusic.ui.common.ContentState
 import pt.aguiarvieira.jellymusic.ui.components.AlbumCard
@@ -108,6 +109,7 @@ fun BrowseShell(
     downloadsViewModel: DownloadsViewModel = hiltViewModel(),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
+    val capabilities by viewModel.capabilities.collectAsStateWithLifecycle()
     val albumItems = viewModel.albumsPaging.collectAsLazyPagingItems()
     val albumStatuses by downloadsViewModel.albumStatuses.collectAsStateWithLifecycle()
     val playlistStatuses by downloadsViewModel.playlistStatuses.collectAsStateWithLifecycle()
@@ -176,17 +178,21 @@ fun BrowseShell(
                                 // Sort/order sit right next to the library dropdown (Albums tab only).
                                 if (selectedTab == BrowseTab.ALBUMS) {
                                     AlbumSortControls(
+                                        capabilities = capabilities,
                                         sort = state.albumSort,
                                         descending = state.albumSortDescending,
                                         onSortSelected = viewModel::setAlbumSort,
                                         onToggleOrder = viewModel::toggleAlbumSortOrder,
                                     )
                                 }
-                                // Favourites filter — narrows the current tab to favourites (all tabs).
-                                FavoritesFilterIcon(
-                                    selected = state.favoritesOnly,
-                                    onClick = viewModel::toggleFavoritesOnly,
-                                )
+                                // Favourites filter — narrows the current tab to favourites (all tabs
+                                // whose items the server can favourite).
+                                if (selectedTab.canFilterFavorites(capabilities)) {
+                                    FavoritesFilterIcon(
+                                        selected = state.favoritesOnly,
+                                        onClick = viewModel::toggleFavoritesOnly,
+                                    )
+                                }
                                 Spacer(Modifier.weight(1f))
                                 Icon(
                                     imageVector = Icons.Filled.Search,
@@ -341,6 +347,10 @@ fun BrowseShell(
     )
 }
 
+/** Playlists can only be filtered to favourites on servers that can favourite them. */
+private fun BrowseTab.canFilterFavorites(capabilities: BackendCapabilities): Boolean =
+    this != BrowseTab.PLAYLISTS || capabilities.playlistFavorites
+
 /**
  * Icon-only heart toggle that narrows the active tab to the user's favourites. Sized to match the
  * sort/order icons it sits beside; tinted primary when active.
@@ -361,6 +371,7 @@ private fun FavoritesFilterIcon(selected: Boolean, onClick: () -> Unit) {
 /** Compact sort field + order controls, sized to sit inline next to the library dropdown. */
 @Composable
 private fun AlbumSortControls(
+    capabilities: BackendCapabilities,
     sort: AlbumSort,
     descending: Boolean,
     onSortSelected: (AlbumSort) -> Unit,
@@ -371,7 +382,7 @@ private fun AlbumSortControls(
     Box {
         Icon(
             imageVector = Icons.AutoMirrored.Filled.Sort,
-            contentDescription = "Sort by ${sort.label}",
+            contentDescription = "Sort by ${capabilities.label(sort)}",
             tint = tint,
             modifier = Modifier
                 .clickable { expanded = true }
@@ -379,9 +390,9 @@ private fun AlbumSortControls(
                 .size(24.dp),
         )
         DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
-            AlbumSort.entries.forEach { option ->
+            capabilities.albumSorts.forEach { option ->
                 DropdownMenuItem(
-                    text = { Text(option.label) },
+                    text = { Text(capabilities.label(option)) },
                     onClick = {
                         onSortSelected(option)
                         expanded = false
@@ -395,6 +406,8 @@ private fun AlbumSortControls(
             }
         }
     }
+    // Some servers' lists have a fixed order (e.g. Subsonic "newest"); hide the toggle for those.
+    if (!capabilities.isReversible(sort)) return
     Icon(
         imageVector = if (descending) Icons.Filled.VerticalAlignTop else Icons.Filled.VerticalAlignBottom,
         contentDescription = if (descending) "Sort descending" else "Sort ascending",

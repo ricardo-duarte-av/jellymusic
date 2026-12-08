@@ -3,6 +3,8 @@ package pt.aguiarvieira.jellymusic.data.auth
 import pt.aguiarvieira.jellymusic.core.util.Logx
 import pt.aguiarvieira.jellymusic.data.jellyfin.JellyfinClientProvider
 import pt.aguiarvieira.jellymusic.data.session.SessionManager
+import pt.aguiarvieira.jellymusic.data.subsonic.SubsonicAuth
+import pt.aguiarvieira.jellymusic.domain.model.ServerType
 import pt.aguiarvieira.jellymusic.domain.model.QuickConnectSession
 import pt.aguiarvieira.jellymusic.domain.model.Server
 import pt.aguiarvieira.jellymusic.domain.model.UserSession
@@ -12,7 +14,11 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.async
+import kotlinx.coroutines.selects.select
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.withTimeout
+import kotlinx.coroutines.withTimeoutOrNull
 import org.jellyfin.sdk.api.operations.QuickConnectApi
 import org.jellyfin.sdk.api.operations.SystemApi
 import org.jellyfin.sdk.api.operations.UserApi
@@ -25,6 +31,7 @@ import javax.inject.Singleton
 class AuthRepositoryImpl @Inject constructor(
     private val clientProvider: JellyfinClientProvider,
     private val sessionManager: SessionManager,
+    private val subsonicAuth: SubsonicAuth,
 ) : AuthRepository {
 
     override val session: StateFlow<UserSession?> = sessionManager.session
@@ -41,7 +48,43 @@ class AuthRepositoryImpl @Inject constructor(
         }.getOrDefault(emptyList())
     }
 
+    /**
+     * Works out what's at [input]: probes for Jellyfin and Subsonic at the same time and returns the
+     * first that answers. Neither answers the other's probe, so the first success is definitive.
+     */
     override suspend fun connect(input: String): Result<Server> = withContext(Dispatchers.IO) {
+        coroutineScope {
+            val subsonic = async {
+                withTimeoutOrNull(CONNECT_TIMEOUT_MS) { subsonicAuth.probe(input) }
+                    ?: Result.failure(IllegalStateException("timed out"))
+            }
+            val jellyfin = async { connectJellyfin(input) }
+            val first = select {
+                subsonic.onAwait { it }
+                jellyfin.onAwait { it }
+            }
+            if (first.isSuccess) {
+                subsonic.cancel()
+                jellyfin.cancel()
+                return@coroutineScope first
+            }
+            val sub = subsonic.await()
+            val jf = jellyfin.await()
+            when {
+                sub.isSuccess -> sub
+                jf.isSuccess -> jf
+                else -> Result.failure(
+                    IllegalStateException(
+                        jf.exceptionOrNull()?.message
+                            ?.replace("a Jellyfin server", "a Jellyfin or Subsonic server")
+                            ?: "Couldn't reach a server at \"$input\"",
+                    ),
+                )
+            }
+        }.onSuccess { Logx.d(TAG, "connect: ${it.type} server at ${it.address}") }
+    }
+
+    private suspend fun connectJellyfin(input: String): Result<Server> {
         val candidates = runCatching { clientProvider.discovery.getAddressCandidates(input) }
             .getOrElse {
                 Logx.w(TAG, "getAddressCandidates failed for \"$input\"", it)
@@ -70,11 +113,11 @@ class AuthRepositoryImpl @Inject constructor(
                     lastError = it
                     Logx.w(TAG, "connect attempt failed for $candidate: ${it.message}", it)
                 }
-            if (result.isSuccess) return@withContext result
+            if (result.isSuccess) return result
         }
         // Surface the real reason (SSL / DNS / engine / timeout) instead of a generic message.
         val reason = lastError?.let { "${it::class.simpleName}: ${it.message}" } ?: "unknown error"
-        Result.failure(IllegalStateException("Couldn't reach a Jellyfin server at \"$input\" ($reason)"))
+        return Result.failure(IllegalStateException("Couldn't reach a Jellyfin server at \"$input\" ($reason)"))
     }
 
     override suspend fun loginWithPassword(
@@ -83,6 +126,9 @@ class AuthRepositoryImpl @Inject constructor(
         password: String,
     ): Result<UserSession> = withContext(Dispatchers.IO) {
         runCatching {
+            if (server.type == ServerType.SUBSONIC) {
+                return@runCatching subsonicAuth.login(server, username, password).also { activateAndPersist(it) }
+            }
             val api = clientProvider.unauthenticatedApi(server.address)
             val auth = UserApi(api)
                 .authenticateUserByName(AuthenticateUserByName(username = username, pw = password))
