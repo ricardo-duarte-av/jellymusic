@@ -18,7 +18,10 @@ val CHANGELOG: List<ChangelogVersion> = listOf(
     ChangelogVersion(
         version = null,
         date = null,
-        changes = emptyList(),
+        changes = listOf(
+            "Added an Account entry in Settings with Sign out, so you can switch servers. Signing in " +
+                "to a different server clears the previous server's downloads and caches.",
+        ),
     ),
     ChangelogVersion(
         version = "0.1.100",

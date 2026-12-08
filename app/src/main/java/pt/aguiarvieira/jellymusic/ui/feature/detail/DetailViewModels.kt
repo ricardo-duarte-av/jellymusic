@@ -12,6 +12,7 @@ import kotlinx.coroutines.launch
 import pt.aguiarvieira.jellymusic.core.image.ImageCacheManager
 import pt.aguiarvieira.jellymusic.data.download.FavoriteDownloadSyncManager
 import pt.aguiarvieira.jellymusic.domain.model.Album
+import pt.aguiarvieira.jellymusic.domain.model.ItemKind
 import pt.aguiarvieira.jellymusic.domain.model.Track
 import pt.aguiarvieira.jellymusic.domain.repository.MusicRepository
 import pt.aguiarvieira.jellymusic.ui.common.ContentState
@@ -47,7 +48,7 @@ class AlbumDetailViewModel @Inject constructor(
             _tracks.value = musicRepository.getAlbumTracks(args.albumId).toContentState()
         }
         viewModelScope.launch {
-            musicRepository.getFavorite(args.albumId).onSuccess { _isFavorite.value = it }
+            musicRepository.getFavorite(args.albumId, ItemKind.ALBUM).onSuccess { _isFavorite.value = it }
         }
     }
 
@@ -62,13 +63,13 @@ class AlbumDetailViewModel @Inject constructor(
         _isRefreshing.value = true
         viewModelScope.launch {
             _tracks.value = musicRepository.getAlbumTracks(args.albumId).refreshArtwork(imageCache)
-            musicRepository.getFavorite(args.albumId).onSuccess { _isFavorite.value = it }
+            musicRepository.getFavorite(args.albumId, ItemKind.ALBUM).onSuccess { _isFavorite.value = it }
             _isRefreshing.value = false
         }
     }
 
     fun toggleFavorite() =
-        toggleFavoriteIn(_isFavorite, musicRepository, favoriteSyncManager, args.albumId)
+        toggleFavoriteIn(_isFavorite, musicRepository, favoriteSyncManager, args.albumId, ItemKind.ALBUM)
 
     fun toggleTrackFavorite(track: Track) =
         toggleTrackFavoriteIn(_tracks, musicRepository, favoriteSyncManager, track)
@@ -98,7 +99,7 @@ class PlaylistDetailViewModel @Inject constructor(
             _tracks.value = musicRepository.getPlaylistTracks(args.playlistId).toContentState()
         }
         viewModelScope.launch {
-            musicRepository.getFavorite(args.playlistId).onSuccess { _isFavorite.value = it }
+            musicRepository.getFavorite(args.playlistId, ItemKind.PLAYLIST).onSuccess { _isFavorite.value = it }
         }
     }
 
@@ -112,13 +113,13 @@ class PlaylistDetailViewModel @Inject constructor(
         _isRefreshing.value = true
         viewModelScope.launch {
             _tracks.value = musicRepository.getPlaylistTracks(args.playlistId).refreshArtwork(imageCache)
-            musicRepository.getFavorite(args.playlistId).onSuccess { _isFavorite.value = it }
+            musicRepository.getFavorite(args.playlistId, ItemKind.PLAYLIST).onSuccess { _isFavorite.value = it }
             _isRefreshing.value = false
         }
     }
 
     fun toggleFavorite() =
-        toggleFavoriteIn(_isFavorite, musicRepository, favoriteSyncManager, args.playlistId)
+        toggleFavoriteIn(_isFavorite, musicRepository, favoriteSyncManager, args.playlistId, ItemKind.PLAYLIST)
 
     fun toggleTrackFavorite(track: Track) =
         toggleTrackFavoriteIn(_tracks, musicRepository, favoriteSyncManager, track)
@@ -148,7 +149,7 @@ class ArtistDetailViewModel @Inject constructor(
             _albums.value = musicRepository.getArtistAlbums(args.artistId).toContentState()
         }
         viewModelScope.launch {
-            musicRepository.getFavorite(args.artistId).onSuccess { _isFavorite.value = it }
+            musicRepository.getFavorite(args.artistId, ItemKind.ARTIST).onSuccess { _isFavorite.value = it }
         }
     }
 
@@ -162,13 +163,13 @@ class ArtistDetailViewModel @Inject constructor(
         _isRefreshing.value = true
         viewModelScope.launch {
             _albums.value = musicRepository.getArtistAlbums(args.artistId).refreshAlbumArtwork(imageCache)
-            musicRepository.getFavorite(args.artistId).onSuccess { _isFavorite.value = it }
+            musicRepository.getFavorite(args.artistId, ItemKind.ARTIST).onSuccess { _isFavorite.value = it }
             _isRefreshing.value = false
         }
     }
 
     fun toggleFavorite() =
-        toggleFavoriteIn(_isFavorite, musicRepository, favoriteSyncManager, args.artistId)
+        toggleFavoriteIn(_isFavorite, musicRepository, favoriteSyncManager, args.artistId, ItemKind.ARTIST)
 }
 
 /**
@@ -181,11 +182,12 @@ private fun ViewModel.toggleFavoriteIn(
     repository: MusicRepository,
     syncManager: FavoriteDownloadSyncManager,
     itemId: String,
+    kind: ItemKind,
 ) {
     val target = !flow.value
     flow.value = target
     viewModelScope.launch {
-        repository.setFavorite(itemId, target)
+        repository.setFavorite(itemId, kind, target)
             .onSuccess { syncManager.requestSync() }
             .onFailure { flow.value = !target }
     }
@@ -208,7 +210,7 @@ private fun ViewModel.toggleTrackFavoriteIn(
     }
     setInList(target)
     viewModelScope.launch {
-        repository.setFavorite(track.id, target)
+        repository.setFavorite(track.id, ItemKind.TRACK, target)
             .onSuccess { syncManager.requestSync() }
             .onFailure { setInList(!target) }
     }

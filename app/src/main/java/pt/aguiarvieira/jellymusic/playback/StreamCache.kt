@@ -34,8 +34,8 @@ import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import pt.aguiarvieira.jellymusic.data.jellyfin.JellyfinClientProvider
-import pt.aguiarvieira.jellymusic.data.jellyfin.StreamUrlBuilder
+import pt.aguiarvieira.jellymusic.data.session.SessionManager
+import pt.aguiarvieira.jellymusic.domain.repository.MediaUrlProvider
 import pt.aguiarvieira.jellymusic.data.settings.SettingsStore
 import pt.aguiarvieira.jellymusic.domain.model.AudioCodec
 import pt.aguiarvieira.jellymusic.domain.model.STREAM_BITRATE_OPTIONS
@@ -115,8 +115,8 @@ private const val BYTES_PER_GB = 1L shl 30
 class StreamCache @Inject constructor(
     @ApplicationContext private val context: Context,
     private val settingsStore: SettingsStore,
-    private val urlBuilder: StreamUrlBuilder,
-    private val clientProvider: JellyfinClientProvider,
+    private val urlBuilder: MediaUrlProvider,
+    private val sessionManager: SessionManager,
     private val downloadStatus: StreamDownloadStatus,
 ) {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
@@ -392,8 +392,8 @@ class StreamCache @Inject constructor(
     private fun download(trackId: String, quality: StreamSettings) {
         val key = keyFor(trackId, quality)
         val cache = cache()
-        val url = urlBuilder.audioStreamUrl(trackId, quality)
-        if (url == null || clientProvider.session.value == null) {
+        val url = urlBuilder.streamUrl(trackId, quality)
+        if (url == null || sessionManager.session.value == null) {
             failures[key] = System.currentTimeMillis()
             return
         }

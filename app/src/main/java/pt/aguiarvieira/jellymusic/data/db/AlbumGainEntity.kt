@@ -19,6 +19,9 @@ data class AlbumGainEntity(
 
 @Dao
 interface AlbumGainDao {
+    @Query("DELETE FROM album_gains")
+    suspend fun clearAll()
+
     @Query("SELECT * FROM album_gains")
     suspend fun all(): List<AlbumGainEntity>
 

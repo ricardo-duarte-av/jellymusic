@@ -13,6 +13,15 @@ interface DownloadDao {
 
     // --- Observation (UI) ---
 
+    @Query("DELETE FROM track_downloads")
+    suspend fun clearAllTracks()
+
+    @Query("DELETE FROM album_downloads")
+    suspend fun clearAllAlbums()
+
+    @Query("DELETE FROM playlist_downloads")
+    suspend fun clearAllPlaylists()
+
     @Query("SELECT * FROM track_downloads")
     fun observeTracks(): Flow<List<TrackDownloadEntity>>
 

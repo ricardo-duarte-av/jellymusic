@@ -17,6 +17,7 @@ import pt.aguiarvieira.jellymusic.domain.model.ReplayGainSettings
 import pt.aguiarvieira.jellymusic.domain.model.StreamSettings
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -132,6 +133,21 @@ class SettingsStore @Inject constructor(
         )
     }
 
+    /** [pt.aguiarvieira.jellymusic.domain.model.UserSession.identityKey] of the last signed-in account. */
+    suspend fun lastServerKey(): String? = context.dataStore.data.first()[KEY_LAST_SERVER]
+
+    suspend fun setLastServerKey(key: String) {
+        context.dataStore.edit { it[KEY_LAST_SERVER] = key }
+    }
+
+    /** Back to "All music" — library ids are per server. */
+    suspend fun clearSelectedLibrary() {
+        context.dataStore.edit { prefs ->
+            prefs.remove(KEY_LIBRARY_ID)
+            prefs.remove(KEY_LIBRARY_NAME)
+        }
+    }
+
     suspend fun setSelectedLibrary(library: MusicLibrary) {
         context.dataStore.edit { prefs ->
             prefs[KEY_LIBRARY_ID] = library.id
@@ -230,6 +246,7 @@ class SettingsStore @Inject constructor(
     }
 
     private companion object {
+        val KEY_LAST_SERVER = stringPreferencesKey("last_server_key")
         val KEY_LIBRARY_ID = stringPreferencesKey("selected_library_id")
         val KEY_LIBRARY_NAME = stringPreferencesKey("selected_library_name")
         val KEY_STREAM_TRANSCODE = booleanPreferencesKey("stream_transcode")

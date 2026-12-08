@@ -14,6 +14,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.material.icons.filled.AccountCircle
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.History
@@ -21,6 +22,7 @@ import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.OutlinedTextField
@@ -61,6 +63,7 @@ import pt.aguiarvieira.jellymusic.domain.model.ReplayGainSettings
 import pt.aguiarvieira.jellymusic.domain.model.STREAM_BITRATE_OPTIONS
 import pt.aguiarvieira.jellymusic.domain.model.STREAM_CACHE_SIZE_OPTIONS_GB
 import pt.aguiarvieira.jellymusic.domain.model.StreamSettings
+import pt.aguiarvieira.jellymusic.domain.model.UserSession
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
@@ -84,6 +87,8 @@ fun SettingsScreen(
     val listenBrainzConnection by viewModel.listenBrainzConnection.collectAsStateWithLifecycle()
     val listenBrainzStatus by viewModel.listenBrainzStatus.collectAsStateWithLifecycle()
     val pendingListens by viewModel.pendingListens.collectAsStateWithLifecycle()
+    val capabilities by viewModel.capabilities.collectAsStateWithLifecycle()
+    val account by viewModel.session.collectAsStateWithLifecycle()
     val context = LocalContext.current
 
     Scaffold(
@@ -233,6 +238,7 @@ fun SettingsScreen(
             )
 
             QualityControls(
+                codecs = capabilities.transcodeCodecs,
                 title = "Transcode on Wi-Fi",
                 settings = settings,
                 onDescription = "Server transcodes to a smaller stream.",
@@ -243,6 +249,7 @@ fun SettingsScreen(
             )
 
             QualityControls(
+                codecs = capabilities.transcodeCodecs,
                 title = "Transcode on mobile data",
                 settings = mobileSettings,
                 onDescription = "Server transcodes to a smaller stream on mobile data.",
@@ -305,6 +312,7 @@ fun SettingsScreen(
                 color = MaterialTheme.colorScheme.primary,
             )
             QualityControls(
+                codecs = capabilities.transcodeCodecs,
                 title = "Transcode downloads",
                 settings = downloadSettings,
                 onDescription = "Downloads are converted to save space on the device.",
@@ -389,6 +397,11 @@ fun SettingsScreen(
 
             HorizontalDivider()
 
+            account?.let { session ->
+                AccountSection(session = session, onSignOut = viewModel::signOut)
+                HorizontalDivider()
+            }
+
             // Changelog and About are always the last two entries (changelog first). See CLAUDE.md.
             SettingsNavRow(
                 icon = Icons.Filled.History,
@@ -406,6 +419,46 @@ fun SettingsScreen(
     }
 }
 
+/** The signed-in account and server, with sign-out (the way to switch to another server). */
+@Composable
+private fun AccountSection(session: UserSession, onSignOut: () -> Unit) {
+    var confirming by rememberSaveable { mutableStateOf(false) }
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(Icons.Filled.AccountCircle, contentDescription = null)
+        Column(modifier = Modifier.weight(1f).padding(start = 16.dp)) {
+            Text(session.userName.ifBlank { "Account" }, style = MaterialTheme.typography.bodyLarge)
+            Text(
+                text = "${session.serverName.ifBlank { session.serverUrl }} · ${session.type.label}",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+        TextButton(onClick = { confirming = true }) { Text("Sign out") }
+    }
+    if (confirming) {
+        AlertDialog(
+            onDismissRequest = { confirming = false },
+            title = { Text("Sign out?") },
+            text = {
+                Text(
+                    "Playback stops. Downloads and caches are kept if you sign back in to this server, " +
+                        "and cleared if you sign in to a different one.",
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    confirming = false
+                    onSignOut()
+                }) { Text("Sign out") }
+            },
+            dismissButton = { TextButton(onClick = { confirming = false }) { Text("Cancel") } },
+        )
+    }
+}
+
 /**
  * A "transcode" switch with its codec and bitrate pickers, shown while it's on. Used for Wi-Fi
  * streaming, mobile-data streaming and downloads.
@@ -420,6 +473,7 @@ private fun QualityControls(
     onTranscode: (Boolean) -> Unit,
     onCodec: (AudioCodec) -> Unit,
     onBitrate: (Int) -> Unit,
+    codecs: List<AudioCodec> = AudioCodec.entries,
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
         Row(
@@ -440,7 +494,7 @@ private fun QualityControls(
         if (settings.transcode) {
             Text("Codec", style = MaterialTheme.typography.labelLarge)
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                AudioCodec.entries.forEach { codec ->
+                codecs.forEach { codec ->
                     FilterChip(
                         selected = settings.codec == codec,
                         onClick = { onCodec(codec) },

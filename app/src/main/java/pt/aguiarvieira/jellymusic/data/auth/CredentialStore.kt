@@ -4,6 +4,7 @@ import android.content.Context
 import android.content.SharedPreferences
 import androidx.security.crypto.EncryptedSharedPreferences
 import androidx.security.crypto.MasterKey
+import pt.aguiarvieira.jellymusic.domain.model.ServerType
 import pt.aguiarvieira.jellymusic.domain.model.UserSession
 import dagger.hilt.android.qualifiers.ApplicationContext
 import javax.inject.Inject
@@ -45,6 +46,12 @@ class CredentialStore @Inject constructor(
             userId = userId,
             userName = prefs.getString(KEY_USER_NAME, "") ?: "",
             accessToken = token,
+            // Installs from before Subsonic support have no type stored: they're Jellyfin sessions.
+            type = prefs.getString(KEY_SERVER_TYPE, null)
+                ?.let { runCatching { ServerType.valueOf(it) }.getOrNull() }
+                ?: ServerType.JELLYFIN,
+            authSalt = prefs.getString(KEY_AUTH_SALT, null),
+            flavor = prefs.getString(KEY_FLAVOR, null),
         )
     }
 
@@ -55,6 +62,9 @@ class CredentialStore @Inject constructor(
             .putString(KEY_USER_ID, session.userId)
             .putString(KEY_USER_NAME, session.userName)
             .putString(KEY_TOKEN, session.accessToken)
+            .putString(KEY_SERVER_TYPE, session.type.name)
+            .putString(KEY_AUTH_SALT, session.authSalt)
+            .putString(KEY_FLAVOR, session.flavor)
             .apply()
     }
 
@@ -69,5 +79,8 @@ class CredentialStore @Inject constructor(
         const val KEY_USER_ID = "user_id"
         const val KEY_USER_NAME = "user_name"
         const val KEY_TOKEN = "access_token"
+        const val KEY_SERVER_TYPE = "server_type"
+        const val KEY_AUTH_SALT = "auth_salt"
+        const val KEY_FLAVOR = "server_flavor"
     }
 }

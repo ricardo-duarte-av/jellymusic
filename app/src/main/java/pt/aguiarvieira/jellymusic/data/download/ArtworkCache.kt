@@ -62,6 +62,10 @@ class ArtworkCache @Inject constructor(
         }.getOrNull()
     }
 
+    fun clearAll() {
+        dir.listFiles()?.forEach { it.delete() }
+    }
+
     fun delete(itemId: String?) {
         if (!itemId.isNullOrBlank()) fileFor(itemId).delete()
     }

@@ -27,6 +27,8 @@ class ListenTracker(
     private val scrobbler: ListenBrainzScrobbler,
     private val scope: CoroutineScope,
     private val isPlaying: () -> Boolean,
+    /** Also told about each qualifying listen (mediaId, start time in ms) — server-side scrobbling. */
+    private val onListened: (mediaId: String, startedAtMs: Long) -> Unit = { _, _ -> },
 ) : Player.Listener {
 
     private class Play(val mediaId: String, val metadata: ListenMetadata, val startedAtSec: Long) {
@@ -120,5 +122,6 @@ class ListenTracker(
         if (play.recorded || play.heardMs < play.thresholdMs) return
         play.recorded = true
         scrobbler.recordListen(Listen(play.startedAtSec, play.metadata))
+        onListened(play.mediaId, play.startedAtSec * 1000)
     }
 }

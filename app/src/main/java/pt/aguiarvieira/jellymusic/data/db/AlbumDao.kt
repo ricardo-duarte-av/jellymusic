@@ -18,6 +18,9 @@ interface AlbumDao {
     @Query("DELETE FROM cached_albums WHERE queryKey = :queryKey")
     suspend fun clear(queryKey: String)
 
+    @Query("DELETE FROM cached_albums")
+    suspend fun clearAll()
+
     @Query("SELECT MAX(position) FROM cached_albums WHERE queryKey = :queryKey")
     suspend fun maxPosition(queryKey: String): Int?
 }

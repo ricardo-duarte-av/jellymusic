@@ -46,7 +46,7 @@ import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeoutOrNull
-import org.jellyfin.sdk.model.api.PlayMethod
+import pt.aguiarvieira.jellymusic.domain.model.PlayMethod
 import pt.aguiarvieira.jellymusic.BuildConfig
 import pt.aguiarvieira.jellymusic.MainActivity
 import pt.aguiarvieira.jellymusic.data.listenbrainz.ListenBrainzScrobbler
@@ -143,13 +143,22 @@ class PlaybackService : MediaLibraryService() {
     lateinit var listenScrobbler: ListenBrainzScrobbler
 
     /** Records ListenBrainz listens (a no-op until an account is connected in Settings). */
-    private val listenTracker by lazy { ListenTracker(listenScrobbler, serviceScope) { player.isPlaying } }
+    private val listenTracker by lazy {
+        ListenTracker(
+            scrobbler = listenScrobbler,
+            scope = serviceScope,
+            isPlaying = { player.isPlaying },
+            onListened = { mediaId, startedAtMs ->
+                playbackReporter.reportListened(mediaId.removePrefix("track/"), startedAtMs)
+            },
+        )
+    }
 
     @Inject
     lateinit var authRepository: pt.aguiarvieira.jellymusic.domain.repository.AuthRepository
 
     @Inject
-    lateinit var clientProvider: pt.aguiarvieira.jellymusic.data.jellyfin.JellyfinClientProvider
+    lateinit var sessionManager: pt.aguiarvieira.jellymusic.data.session.SessionManager
 
     private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
 
@@ -811,12 +820,12 @@ class PlaybackService : MediaLibraryService() {
         mediaSession
 
     /**
-     * Restores the persisted Jellyfin session if none is active. Idempotent and cheap when already
+     * Restores the persisted server session if none is active. Idempotent and cheap when already
      * signed in; needed because the browse/playback entry points can run before (or without) the app
      * UI, which is otherwise the only thing that restores the session.
      */
     private suspend fun ensureSession() {
-        if (clientProvider.session.value == null) authRepository.restoreSession()
+        if (sessionManager.session.value == null) authRepository.restoreSession()
     }
 
     /**

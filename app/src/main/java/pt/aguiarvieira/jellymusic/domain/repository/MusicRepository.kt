@@ -2,9 +2,12 @@ package pt.aguiarvieira.jellymusic.domain.repository
 
 import androidx.paging.PagingData
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.StateFlow
 import pt.aguiarvieira.jellymusic.domain.model.Album
 import pt.aguiarvieira.jellymusic.domain.model.AlbumSort
 import pt.aguiarvieira.jellymusic.domain.model.Artist
+import pt.aguiarvieira.jellymusic.domain.model.BackendCapabilities
+import pt.aguiarvieira.jellymusic.domain.model.ItemKind
 import pt.aguiarvieira.jellymusic.domain.model.Lyrics
 import pt.aguiarvieira.jellymusic.domain.model.Playlist
 import pt.aguiarvieira.jellymusic.domain.model.SearchResults
@@ -12,10 +15,13 @@ import pt.aguiarvieira.jellymusic.domain.model.Track
 import pt.aguiarvieira.jellymusic.domain.model.TrackAudioInfo
 
 /**
- * Reads music content from the active Jellyfin session. A `null` (or "all music") library id means
+ * Reads music content from the active server session (Jellyfin or Subsonic). A `null` (or "all music") library id means
  * "search across every music library".
  */
 interface MusicRepository {
+    /** What the active server supports; the UI hides the rest. */
+    val capabilities: StateFlow<BackendCapabilities>
+
     suspend fun getAlbums(
         libraryId: String?,
         sort: AlbumSort = AlbumSort.DEFAULT,
@@ -49,11 +55,11 @@ interface MusicRepository {
     /** The user's favourite tracks (individual hearted songs) in [libraryId], or all music when null. */
     suspend fun getFavoriteTracks(libraryId: String?): Result<List<Track>>
 
-    /** Reads the current favourite state of a single item (album/artist/playlist/track). */
-    suspend fun getFavorite(itemId: String): Result<Boolean>
+    /** Reads the current favourite state of a single item of [kind]. */
+    suspend fun getFavorite(itemId: String, kind: ItemKind): Result<Boolean>
 
-    /** Adds or removes [itemId] from the user's Jellyfin favourites. */
-    suspend fun setFavorite(itemId: String, favorite: Boolean): Result<Unit>
+    /** Adds or removes [itemId] from the user's favourites (Subsonic: starred items). */
+    suspend fun setFavorite(itemId: String, kind: ItemKind, favorite: Boolean): Result<Unit>
 
     /** Original audio-stream details (codec/sample rate/bit depth/bitrate) for a track. */
     suspend fun getTrackAudioInfo(trackId: String): Result<TrackAudioInfo?>

@@ -1,6 +1,7 @@
 package pt.aguiarvieira.jellymusic.data.jellyfin
 
 import pt.aguiarvieira.jellymusic.domain.model.StreamSettings
+import pt.aguiarvieira.jellymusic.domain.repository.MediaUrlProvider
 import org.jellyfin.sdk.api.operations.ImageApi
 import org.jellyfin.sdk.api.operations.UniversalAudioApi
 import org.jellyfin.sdk.model.api.ImageType
@@ -18,7 +19,7 @@ import javax.inject.Singleton
 @Singleton
 class StreamUrlBuilder @Inject constructor(
     private val clientProvider: JellyfinClientProvider,
-) {
+) : MediaUrlProvider {
     /** Containers we can direct-play, advertised so the server only transcodes when it must. */
     private val supportedContainers = listOf("mp3", "aac", "m4a", "flac", "ogg", "opus", "wav", "webma")
 
@@ -52,6 +53,8 @@ class StreamUrlBuilder @Inject constructor(
      * [settings].transcode is off the server direct-plays the original; otherwise it transcodes to the
      * chosen codec/bitrate cap.
      */
+    override fun streamUrl(trackId: String, settings: StreamSettings): String? = audioStreamUrl(trackId, settings)
+
     fun audioStreamUrl(itemId: String, settings: StreamSettings): String? {
         val (bps, codec, container) = transcodeArgs(settings)
         return buildUniversalUrl(itemId, bps, codec, container, MediaStreamProtocol.HTTP)
@@ -72,7 +75,7 @@ class StreamUrlBuilder @Inject constructor(
         transcodingContainer: String?,
         protocol: MediaStreamProtocol,
     ): String? {
-        val session = clientProvider.session.value ?: return null
+        val session = clientProvider.session ?: return null
         val api = clientProvider.api ?: return null
         val url = UniversalAudioApi(api).getUniversalAudioStreamUrl(
             itemId = itemId.toUuid(),

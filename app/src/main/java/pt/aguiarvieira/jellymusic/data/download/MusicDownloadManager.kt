@@ -394,6 +394,21 @@ class MusicDownloadManager @Inject constructor(
             .enqueueUniqueWork(DownloadWorker.FAVORITE_WORK_NAME, ExistingWorkPolicy.REPLACE, request)
     }
 
+    /**
+     * Drops every download — rows, audio files and cached covers — and cancels pending work. Used when
+     * signing in to a different server: the stored ids mean nothing there.
+     */
+    suspend fun removeAll() {
+        val workManager = WorkManager.getInstance(context)
+        workManager.cancelUniqueWork(DownloadWorker.WORK_NAME)
+        workManager.cancelUniqueWork(DownloadWorker.FAVORITE_WORK_NAME)
+        dao.clearAllTracks()
+        dao.clearAllAlbums()
+        dao.clearAllPlaylists()
+        downloadsDir.listFiles()?.forEach { it.delete() }
+        artworkCache.clearAll()
+    }
+
     private fun deleteFilesFor(trackId: String) = deleteFilesFor(listOf(trackId))
 
     /**

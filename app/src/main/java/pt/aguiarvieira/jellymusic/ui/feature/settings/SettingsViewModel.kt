@@ -17,7 +17,12 @@ import pt.aguiarvieira.jellymusic.data.listenbrainz.ListenBrainzAccount
 import pt.aguiarvieira.jellymusic.data.listenbrainz.ListenBrainzConnection
 import pt.aguiarvieira.jellymusic.data.listenbrainz.ListenBrainzScrobbler
 import pt.aguiarvieira.jellymusic.data.settings.SettingsStore
+import pt.aguiarvieira.jellymusic.playback.PlaybackConnection
 import pt.aguiarvieira.jellymusic.playback.StreamCache
+import pt.aguiarvieira.jellymusic.domain.model.BackendCapabilities
+import pt.aguiarvieira.jellymusic.domain.model.UserSession
+import pt.aguiarvieira.jellymusic.domain.repository.AuthRepository
+import pt.aguiarvieira.jellymusic.domain.repository.MusicRepository
 import pt.aguiarvieira.jellymusic.domain.model.AudioCodec
 import pt.aguiarvieira.jellymusic.domain.model.DEFAULT_STREAM_CACHE_GB
 import pt.aguiarvieira.jellymusic.domain.model.ReplayGainMode
@@ -41,7 +46,22 @@ class SettingsViewModel @Inject constructor(
     private val streamCache: StreamCache,
     private val listenBrainzAccount: ListenBrainzAccount,
     private val listenBrainz: ListenBrainzScrobbler,
+    private val authRepository: AuthRepository,
+    private val playbackConnection: PlaybackConnection,
+    musicRepository: MusicRepository,
 ) : ViewModel() {
+
+    /** The signed-in account (shown with a sign-out button). */
+    val session: StateFlow<UserSession?> = authRepository.session
+
+    /** What the active server supports (e.g. which transcode codecs it offers). */
+    val capabilities: StateFlow<BackendCapabilities> = musicRepository.capabilities
+
+    /** Signs out; the app returns to the connect screen once the session clears. */
+    fun signOut() {
+        playbackConnection.stop()
+        authRepository.logout()
+    }
 
     /** The connected ListenBrainz account, null when not connected. */
     val listenBrainzConnection: StateFlow<ListenBrainzConnection?> = listenBrainzAccount.connection

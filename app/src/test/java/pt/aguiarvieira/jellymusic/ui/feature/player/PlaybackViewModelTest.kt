@@ -43,7 +43,7 @@ class PlaybackViewModelTest {
         every { connection.progress } returns MutableStateFlow(PlaybackProgress())
         every { connection.queue } returns MutableStateFlow(emptyList<QueueItem>())
         // The VM reads the current track's favourite state on init.
-        coEvery { repository.getFavorite(any()) } returns Result.success(false)
+        coEvery { repository.getFavorite(any(), any()) } returns Result.success(false)
         // Lyrics default to off, so the VM never reaches the repository for them.
         every { settingsStore.lyricsEnabled } returns MutableStateFlow(false)
         return PlaybackViewModel(connection, repository, favoriteSyncManager, settingsStore, ReplayGainStatus(), StreamDownloadStatus())

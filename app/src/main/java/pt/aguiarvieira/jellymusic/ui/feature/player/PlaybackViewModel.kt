@@ -21,6 +21,7 @@ import pt.aguiarvieira.jellymusic.domain.model.Track
 import pt.aguiarvieira.jellymusic.domain.model.TrackAudioInfo
 import pt.aguiarvieira.jellymusic.data.download.FavoriteDownloadSyncManager
 import pt.aguiarvieira.jellymusic.data.settings.SettingsStore
+import pt.aguiarvieira.jellymusic.domain.model.ItemKind
 import pt.aguiarvieira.jellymusic.domain.repository.MusicRepository
 import pt.aguiarvieira.jellymusic.playback.PlaybackConnection
 import pt.aguiarvieira.jellymusic.playback.ReplayGainStatus
@@ -75,7 +76,8 @@ class PlaybackViewModel @Inject constructor(
     init {
         viewModelScope.launch {
             connection.state.map { it.trackId }.distinctUntilChanged().collectLatest { trackId ->
-                _isFavorite.value = trackId?.let { musicRepository.getFavorite(it).getOrDefault(false) } ?: false
+                _isFavorite.value =
+                    trackId?.let { musicRepository.getFavorite(it, ItemKind.TRACK).getOrDefault(false) } ?: false
             }
         }
     }
@@ -85,7 +87,7 @@ class PlaybackViewModel @Inject constructor(
         val target = !_isFavorite.value
         _isFavorite.value = target
         viewModelScope.launch {
-            musicRepository.setFavorite(trackId, target)
+            musicRepository.setFavorite(trackId, ItemKind.TRACK, target)
                 .onSuccess { favoriteSyncManager.requestSync() }
                 .onFailure { _isFavorite.value = !target }
         }

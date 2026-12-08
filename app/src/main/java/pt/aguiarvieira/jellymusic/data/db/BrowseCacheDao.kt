@@ -26,6 +26,9 @@ interface BrowseCacheDao {
         insertArtists(artists)
     }
 
+    @Query("DELETE FROM cached_artists")
+    suspend fun clearAllArtists()
+
     // --- Playlists (global) ---
 
     @Query("SELECT * FROM cached_playlists ORDER BY name COLLATE NOCASE")

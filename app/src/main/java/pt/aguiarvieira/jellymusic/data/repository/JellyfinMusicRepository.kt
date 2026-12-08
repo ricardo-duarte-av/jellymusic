@@ -6,6 +6,8 @@ import pt.aguiarvieira.jellymusic.data.jellyfin.StreamUrlBuilder
 import pt.aguiarvieira.jellymusic.domain.model.Album
 import pt.aguiarvieira.jellymusic.domain.model.AlbumSort
 import pt.aguiarvieira.jellymusic.domain.model.Artist
+import pt.aguiarvieira.jellymusic.domain.model.BackendCapabilities
+import pt.aguiarvieira.jellymusic.domain.model.ItemKind
 import pt.aguiarvieira.jellymusic.domain.model.LyricLine
 import pt.aguiarvieira.jellymusic.domain.model.Lyrics
 import pt.aguiarvieira.jellymusic.domain.model.MusicLibrary
@@ -29,6 +31,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.withContext
 import org.jellyfin.sdk.api.client.ApiClient
@@ -69,7 +73,7 @@ private const val TICKS_PER_MS = 10_000L
 private const val SMART_NODE_LIMIT = 100
 
 @Singleton
-class MusicRepositoryImpl @Inject constructor(
+class JellyfinMusicRepository @Inject constructor(
     private val clientProvider: JellyfinClientProvider,
     private val urlBuilder: StreamUrlBuilder,
     private val database: JellyMusicDatabase,
@@ -410,7 +414,9 @@ class MusicRepositoryImpl @Inject constructor(
         }
     }
 
-    override suspend fun getFavorite(itemId: String): Result<Boolean> = query { api ->
+    override val capabilities: StateFlow<BackendCapabilities> = MutableStateFlow(BackendCapabilities.JELLYFIN)
+
+    override suspend fun getFavorite(itemId: String, kind: ItemKind): Result<Boolean> = query { api ->
         ItemsApi(api).getItems(
             GetItemsRequest(
                 ids = listOf(UUID.fromString(itemId)),
@@ -419,7 +425,7 @@ class MusicRepositoryImpl @Inject constructor(
         ).content.items.firstOrNull()?.userData?.isFavorite == true
     }
 
-    override suspend fun setFavorite(itemId: String, favorite: Boolean): Result<Unit> = query { api ->
+    override suspend fun setFavorite(itemId: String, kind: ItemKind, favorite: Boolean): Result<Unit> = query { api ->
         val userLibrary = UserLibraryApi(api)
         val uuid = UUID.fromString(itemId)
         if (favorite) userLibrary.markFavoriteItem(uuid) else userLibrary.unmarkFavoriteItem(uuid)

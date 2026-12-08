@@ -9,21 +9,12 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withTimeoutOrNull
-import org.jellyfin.sdk.api.client.ApiClient
-import org.jellyfin.sdk.api.operations.PlayStateApi
-import org.jellyfin.sdk.model.api.PlayMethod
-import org.jellyfin.sdk.model.api.PlaybackOrder
-import org.jellyfin.sdk.model.api.PlaybackProgressInfo
-import org.jellyfin.sdk.model.api.PlaybackStartInfo
-import org.jellyfin.sdk.model.api.PlaybackStopInfo
-import org.jellyfin.sdk.model.api.RepeatMode
 import pt.aguiarvieira.jellymusic.core.network.NetworkMonitor
-import pt.aguiarvieira.jellymusic.data.jellyfin.JellyfinClientProvider
-import java.util.UUID
+import pt.aguiarvieira.jellymusic.domain.model.PlayMethod
+import pt.aguiarvieira.jellymusic.domain.repository.PlayReportSink
 import javax.inject.Inject
 import javax.inject.Singleton
 
-private const val TICKS_PER_MS = 10_000L
 private const val REPORT_TIMEOUT_MS = 5_000L
 
 /**
@@ -33,8 +24,8 @@ private const val REPORT_TIMEOUT_MS = 5_000L
 private const val MAX_BATCH_AGE_MS = 4 * 60_000L
 
 /**
- * Reports playback start/progress/stop to Jellyfin so the server tracks play counts, resume points
- * and "now playing". Best-effort: failures (e.g. offline) are swallowed.
+ * Reports playback start/progress/stop (and completed listens) to the server so it tracks play
+ * counts, resume points and "now playing". Best-effort: failures (e.g. offline) are swallowed.
  *
  * On Wi-Fi reports go out straight away. On mobile data they're **batched**: every request would
  * otherwise wake the radio on its own, and it then stays powered for several seconds. Queued reports
@@ -44,12 +35,12 @@ private const val MAX_BATCH_AGE_MS = 4 * 60_000L
  */
 @Singleton
 class PlaybackReporter @Inject constructor(
-    private val clientProvider: JellyfinClientProvider,
+    private val sink: PlayReportSink,
     private val networkMonitor: NetworkMonitor,
 ) {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
-    private class Pending(val progressOf: String?, val send: suspend (ApiClient) -> Unit)
+    private class Pending(val progressOf: String?, val send: suspend (PlayReportSink) -> Unit)
 
     private val lock = Any()
     private val pending = ArrayList<Pending>()
@@ -58,46 +49,17 @@ class PlaybackReporter @Inject constructor(
     // Sends run one batch at a time, so reports reach the server in the order they happened.
     private val sendMutex = Mutex()
 
-    fun reportStart(trackId: String, positionMs: Long, playMethod: PlayMethod) = report(null) { api ->
-        PlayStateApi(api).reportPlaybackStart(
-            PlaybackStartInfo(
-                itemId = trackId.toUuid(),
-                positionTicks = positionMs.toTicks(),
-                isPaused = false,
-                isMuted = false,
-                canSeek = true,
-                playMethod = playMethod,
-                repeatMode = RepeatMode.REPEAT_NONE,
-                playbackOrder = PlaybackOrder.DEFAULT,
-            ),
-        )
+    fun reportStart(trackId: String, positionMs: Long, playMethod: PlayMethod) = report(null) {
+        it.start(trackId, positionMs, playMethod)
     }
 
     fun reportProgress(trackId: String, positionMs: Long, isPaused: Boolean, playMethod: PlayMethod) =
-        report(progressOf = trackId) { api ->
-            PlayStateApi(api).reportPlaybackProgress(
-                PlaybackProgressInfo(
-                    itemId = trackId.toUuid(),
-                    positionTicks = positionMs.toTicks(),
-                    isPaused = isPaused,
-                    isMuted = false,
-                    canSeek = true,
-                    playMethod = playMethod,
-                    repeatMode = RepeatMode.REPEAT_NONE,
-                    playbackOrder = PlaybackOrder.DEFAULT,
-                ),
-            )
-        }
+        report(progressOf = trackId) { it.progress(trackId, positionMs, isPaused, playMethod) }
 
-    fun reportStop(trackId: String, positionMs: Long) = report(null) { api ->
-        PlayStateApi(api).reportPlaybackStopped(
-            PlaybackStopInfo(
-                itemId = trackId.toUuid(),
-                positionTicks = positionMs.toTicks(),
-                failed = false,
-            ),
-        )
-    }
+    fun reportStop(trackId: String, positionMs: Long) = report(null) { it.stop(trackId, positionMs) }
+
+    /** The track crossed the listen threshold (see [ListenTracker]); servers that count plays this way get told. */
+    fun reportListened(trackId: String, startedAtMs: Long) = report(null) { it.listened(trackId, startedAtMs) }
 
     /** Sends everything queued now. */
     fun flush() {
@@ -107,18 +69,18 @@ class PlaybackReporter @Inject constructor(
             pending.toList().also { pending.clear() }
         }
         if (batch.isEmpty()) return
-        val api = clientProvider.api ?: return
+        if (!sink.isActive) return
         scope.launch {
             sendMutex.withLock {
                 // Bound each call: when playing a downloaded track offline (screen off, Wi-Fi asleep)
                 // the POST can otherwise stall on the socket timeout. Best-effort — drop it early.
-                batch.forEach { runCatching { withTimeoutOrNull(REPORT_TIMEOUT_MS) { it.send(api) } } }
+                batch.forEach { runCatching { withTimeoutOrNull(REPORT_TIMEOUT_MS) { it.send(sink) } } }
             }
         }
     }
 
-    private fun report(progressOf: String?, send: suspend (ApiClient) -> Unit) {
-        if (clientProvider.api == null) return
+    private fun report(progressOf: String?, send: suspend (PlayReportSink) -> Unit) {
+        if (!sink.isActive) return
         synchronized(lock) {
             val last = pending.lastOrNull()
             if (progressOf != null && last?.progressOf == progressOf) pending.removeAt(pending.lastIndex)
@@ -132,7 +94,4 @@ class PlaybackReporter @Inject constructor(
         }
         if (!networkMonitor.isActiveNetworkMetered()) flush()
     }
-
-    private fun String.toUuid(): UUID = UUID.fromString(this)
-    private fun Long.toTicks(): Long = coerceAtLeast(0L) * TICKS_PER_MS
 }

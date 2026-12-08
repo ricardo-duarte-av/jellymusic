@@ -32,6 +32,14 @@ class AlbumGainCache @Inject constructor(
     /** The album's gain in dB, or null when it's unknown or the album has none. Safe on any thread. */
     fun gainDb(albumId: String): Float? = gains[albumId]?.takeUnless { it.isNaN() }
 
+    /** Forgets every gain (memory and Room) — the ids belonged to a server we've signed out of. */
+    suspend fun reset() = mutex.withLock {
+        gains.clear()
+        fetchedThisProcess.clear()
+        dao.clearAll()
+        loadedFromDb = true
+    }
+
     /**
      * Makes sure [albumIds] are cached: loads the stored gains on first use, then fetches the albums
      * not yet fetched in this process. Returns true when any gain became available or changed, so the

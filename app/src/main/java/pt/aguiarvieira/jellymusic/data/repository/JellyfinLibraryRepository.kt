@@ -11,7 +11,7 @@ import javax.inject.Inject
 import javax.inject.Singleton
 
 @Singleton
-class LibraryRepositoryImpl @Inject constructor(
+class JellyfinLibraryRepository @Inject constructor(
     private val clientProvider: JellyfinClientProvider,
 ) : LibraryRepository {
 

@@ -2,6 +2,7 @@ package pt.aguiarvieira.jellymusic.data.auth
 
 import pt.aguiarvieira.jellymusic.core.util.Logx
 import pt.aguiarvieira.jellymusic.data.jellyfin.JellyfinClientProvider
+import pt.aguiarvieira.jellymusic.data.session.SessionManager
 import pt.aguiarvieira.jellymusic.domain.model.QuickConnectSession
 import pt.aguiarvieira.jellymusic.domain.model.Server
 import pt.aguiarvieira.jellymusic.domain.model.UserSession
@@ -23,15 +24,13 @@ import javax.inject.Singleton
 @Singleton
 class AuthRepositoryImpl @Inject constructor(
     private val clientProvider: JellyfinClientProvider,
-    private val credentialStore: CredentialStore,
+    private val sessionManager: SessionManager,
 ) : AuthRepository {
 
-    override val session: StateFlow<UserSession?> = clientProvider.session
+    override val session: StateFlow<UserSession?> = sessionManager.session
 
     override suspend fun restoreSession() {
-        withContext(Dispatchers.IO) {
-            credentialStore.load()?.let { clientProvider.activateSession(it) }
-        }
+        withContext(Dispatchers.IO) { sessionManager.restore() }
     }
 
     override suspend fun discoverServers(): List<Server> = withContext(Dispatchers.IO) {
@@ -120,13 +119,11 @@ class AuthRepositoryImpl @Inject constructor(
     }
 
     override fun logout() {
-        credentialStore.clear()
-        clientProvider.clear()
+        sessionManager.signOut()
     }
 
-    private fun activateAndPersist(session: UserSession) {
-        credentialStore.save(session)
-        clientProvider.activateSession(session)
+    private suspend fun activateAndPersist(session: UserSession) {
+        sessionManager.signIn(session)
     }
 
     private fun org.jellyfin.sdk.model.api.AuthenticationResult.toSession(server: Server): UserSession {

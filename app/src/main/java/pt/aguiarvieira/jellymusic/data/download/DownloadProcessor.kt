@@ -9,10 +9,10 @@ import kotlinx.coroutines.withContext
 import pt.aguiarvieira.jellymusic.core.util.Logx
 import pt.aguiarvieira.jellymusic.data.db.DownloadDao
 import pt.aguiarvieira.jellymusic.data.db.TrackDownloadEntity
-import pt.aguiarvieira.jellymusic.data.jellyfin.StreamUrlBuilder
 import pt.aguiarvieira.jellymusic.domain.model.AudioCodec
 import pt.aguiarvieira.jellymusic.domain.model.DownloadState
 import pt.aguiarvieira.jellymusic.domain.model.StreamSettings
+import pt.aguiarvieira.jellymusic.domain.repository.MediaUrlProvider
 import java.io.File
 import java.net.HttpURLConnection
 import java.net.URL
@@ -37,7 +37,7 @@ enum class DownloadScope { MANUAL, FAVORITE }
 class DownloadProcessor @Inject constructor(
     @ApplicationContext private val context: Context,
     private val dao: DownloadDao,
-    private val urlBuilder: StreamUrlBuilder,
+    private val urlBuilder: MediaUrlProvider,
 ) {
     private val downloadsDir: File
         get() = File(context.filesDir, "downloads").apply { mkdirs() }
@@ -67,7 +67,7 @@ class DownloadProcessor @Inject constructor(
      */
     private suspend fun process(entity: TrackDownloadEntity): Unit = withContext(Dispatchers.IO) {
         val settings = settingsFor(entity)
-        val url = urlBuilder.audioStreamUrl(entity.trackId, settings)
+        val url = urlBuilder.downloadUrl(entity.trackId, settings)
         if (url == null) {
             dao.updateProgress(entity.trackId, DownloadState.FAILED.name, 0, 0, null, System.currentTimeMillis())
             return@withContext
