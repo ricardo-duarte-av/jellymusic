@@ -37,6 +37,10 @@ object Routes {
     @Serializable
     data class PlaylistDetail(val playlistId: String, val playlistName: String)
 
+    /** A server folder (Subsonic folder browsing). */
+    @Serializable
+    data class FolderDetail(val folderId: String, val folderName: String)
+
     /** Full-screen now-playing. */
     @Serializable
     object Player

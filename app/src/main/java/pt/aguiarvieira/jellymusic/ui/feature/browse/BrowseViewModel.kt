@@ -20,6 +20,7 @@ import pt.aguiarvieira.jellymusic.domain.model.Album
 import pt.aguiarvieira.jellymusic.domain.model.AlbumSort
 import pt.aguiarvieira.jellymusic.domain.model.Artist
 import pt.aguiarvieira.jellymusic.domain.model.BackendCapabilities
+import pt.aguiarvieira.jellymusic.domain.model.Folder
 import pt.aguiarvieira.jellymusic.domain.model.MusicLibrary
 import pt.aguiarvieira.jellymusic.domain.model.Playlist
 import pt.aguiarvieira.jellymusic.domain.repository.LibraryRepository
@@ -35,6 +36,7 @@ data class BrowseUiState(
     val albumSortDescending: Boolean = false,
     val artists: ContentState<List<Artist>> = ContentState.Loading,
     val playlists: ContentState<List<Playlist>> = ContentState.Loading,
+    val folders: ContentState<List<Folder>> = ContentState.Loading,
     /** True while a pull-to-refresh re-fetch of the current tab is in flight. */
     val refreshing: Boolean = false,
     /** When on, every tab narrows to the user's favourites (sort still applies within). */
@@ -108,6 +110,7 @@ class BrowseViewModel @Inject constructor(
                     selectedLibrary = library,
                     artists = ContentState.Loading,
                     playlists = ContentState.Loading,
+                    folders = ContentState.Loading,
                 )
             }
             albumQuery.update { it.copy(libraryId = library.id) }
@@ -155,6 +158,25 @@ class BrowseViewModel @Inject constructor(
     }
 
     /** Loads Artists only if not already loaded (called when the Artists tab is viewed). */
+    /** Loads the root folders only if not already loaded (Folders tab, servers with folder browsing). */
+    fun ensureFolders() {
+        if (_state.value.folders !is ContentState.Loading) return
+        val libraryId = _state.value.selectedLibrary.id
+        viewModelScope.launch {
+            _state.update { it.copy(folders = musicRepository.getFolderRoots(libraryId).toContentState()) }
+        }
+    }
+
+    fun refreshFolders() {
+        if (_state.value.refreshing) return
+        val libraryId = _state.value.selectedLibrary.id
+        viewModelScope.launch {
+            _state.update { it.copy(refreshing = true) }
+            val folders = musicRepository.getFolderRoots(libraryId).toContentState()
+            _state.update { it.copy(folders = folders, refreshing = false) }
+        }
+    }
+
     fun ensureArtists() {
         if (_state.value.artists !is ContentState.Loading) return
         val libraryId = _state.value.selectedLibrary.id

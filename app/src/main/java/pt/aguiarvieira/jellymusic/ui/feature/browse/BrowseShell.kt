@@ -29,6 +29,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.QueueMusic
 import androidx.compose.material.icons.automirrored.filled.Sort
 import androidx.compose.material.icons.filled.Album
+import androidx.compose.material.icons.filled.Folder
 import androidx.compose.material.icons.filled.ArrowDropDown
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Favorite
@@ -90,20 +91,29 @@ import pt.aguiarvieira.jellymusic.ui.components.withoutBottom
 import pt.aguiarvieira.jellymusic.ui.feature.downloads.DownloadDialogs
 import pt.aguiarvieira.jellymusic.ui.feature.downloads.DownloadTarget
 import pt.aguiarvieira.jellymusic.ui.feature.downloads.DownloadsViewModel
+import pt.aguiarvieira.jellymusic.ui.feature.folders.FolderList
 import pt.aguiarvieira.jellymusic.ui.feature.player.MiniPlayer
 
 private enum class BrowseTab(val label: String, val icon: ImageVector) {
     ALBUMS("Albums", Icons.Filled.Album),
     ARTISTS("Artists", Icons.Filled.Person),
     PLAYLISTS("Playlists", Icons.AutoMirrored.Filled.QueueMusic),
+    FOLDERS("Folders", Icons.Filled.Folder),
 }
 
+/** The tabs this server supports (Folders only where the server can browse by folder). */
+private fun BackendCapabilities.browseTabs(): List<BrowseTab> =
+    BrowseTab.entries.filter { it != BrowseTab.FOLDERS || folders }
+
+// One branch per tab, plus per-server gating of tabs, sorts and filters.
+@Suppress("CyclomaticComplexMethod")
 @OptIn(ExperimentalMaterial3AdaptiveNavigationSuiteApi::class, ExperimentalMaterial3Api::class)
 @Composable
 fun BrowseShell(
     onAlbumClick: (String, String, String?) -> Unit,
     onArtistClick: (String, String) -> Unit,
     onPlaylistClick: (String, String) -> Unit,
+    onFolderClick: (String, String) -> Unit,
     onExpandPlayer: () -> Unit,
     onOpenSettings: () -> Unit,
     onOpenSearch: () -> Unit,
@@ -112,6 +122,7 @@ fun BrowseShell(
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val capabilities by viewModel.capabilities.collectAsStateWithLifecycle()
+    val tabs = capabilities.browseTabs()
     val snackbarHostState = remember { SnackbarHostState() }
     RemoteQueueOffer(snackbarHostState)
     val albumItems = viewModel.albumsPaging.collectAsLazyPagingItems()
@@ -120,6 +131,8 @@ fun BrowseShell(
     val downloadSettings by downloadsViewModel.downloadSettings.collectAsStateWithLifecycle()
     var pendingDownload by remember { mutableStateOf<DownloadTarget?>(null) }
     var selectedTab by rememberSaveable { mutableStateOf(BrowseTab.ALBUMS) }
+    // A tab the current server doesn't offer (Folders after switching servers) falls back to Albums.
+    if (selectedTab !in tabs) selectedTab = BrowseTab.ALBUMS
     // How the last tab change happened, so the content transition can differ: a swipe slides
     // laterally (M3 shared X axis), a tab tap crossfades. Reset appropriately at each entry point.
     var switchedViaGesture by remember { mutableStateOf(false) }
@@ -133,13 +146,14 @@ fun BrowseShell(
         when (selectedTab) {
             BrowseTab.ARTISTS -> viewModel.ensureArtists()
             BrowseTab.PLAYLISTS -> viewModel.ensurePlaylists()
+            BrowseTab.FOLDERS -> viewModel.ensureFolders()
             BrowseTab.ALBUMS -> Unit
         }
     }
 
     NavigationSuiteScaffold(
         navigationSuiteItems = {
-            BrowseTab.entries.forEach { tab ->
+            tabs.forEach { tab ->
                 item(
                     selected = tab == selectedTab,
                     onClick = {
@@ -237,15 +251,15 @@ fun BrowseShell(
                             onDragStart = { total = 0f },
                             onDragEnd = {
                                 val threshold = size.width * SWIPE_THRESHOLD_FRACTION
-                                val idx = selectedTab.ordinal
+                                val idx = tabs.indexOf(selectedTab)
                                 when {
-                                    total <= -threshold && idx < BrowseTab.entries.lastIndex -> {
+                                    total <= -threshold && idx < tabs.lastIndex -> {
                                         switchedViaGesture = true
-                                        selectedTab = BrowseTab.entries[idx + 1]
+                                        selectedTab = tabs[idx + 1]
                                     }
                                     total >= threshold && idx > 0 -> {
                                         switchedViaGesture = true
-                                        selectedTab = BrowseTab.entries[idx - 1]
+                                        selectedTab = tabs[idx - 1]
                                     }
                                 }
                             },
@@ -326,6 +340,24 @@ fun BrowseShell(
                                         )
                                     }
                                 }
+                            }
+                        }
+
+                        BrowseTab.FOLDERS -> ContentSection(
+                            state = state.folders,
+                            emptyMessage = "No folders found",
+                            loadingContent = { GridSkeleton(columns = 1) { ArtistCardSkeleton() } },
+                        ) { folders ->
+                            PullToRefreshBox(
+                                isRefreshing = state.refreshing,
+                                onRefresh = viewModel::refreshFolders,
+                                modifier = Modifier.fillMaxSize(),
+                            ) {
+                                FolderList(
+                                    folders = folders,
+                                    onFolderClick = { onFolderClick(it.id, it.name) },
+                                    contentPadding = padding.bottomInset(),
+                                )
                             }
                         }
                     }

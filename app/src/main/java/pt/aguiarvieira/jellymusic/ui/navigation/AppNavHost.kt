@@ -16,6 +16,7 @@ import pt.aguiarvieira.jellymusic.ui.feature.browse.BrowseShell
 import pt.aguiarvieira.jellymusic.ui.feature.detail.AlbumDetailScreen
 import pt.aguiarvieira.jellymusic.ui.feature.detail.ArtistDetailScreen
 import pt.aguiarvieira.jellymusic.ui.feature.detail.PlaylistDetailScreen
+import pt.aguiarvieira.jellymusic.ui.feature.folders.FolderScreen
 import pt.aguiarvieira.jellymusic.ui.feature.downloads.DownloadsScreen
 import pt.aguiarvieira.jellymusic.ui.feature.onboarding.ConnectServerScreen
 import pt.aguiarvieira.jellymusic.ui.feature.onboarding.LoginScreen
@@ -80,6 +81,7 @@ fun AppNavHost(
                     onAlbumClick = { id, name, art -> navController.navigateSingleTop(Routes.AlbumDetail(id, name, art)) },
                     onArtistClick = { id, name -> navController.navigateSingleTop(Routes.ArtistDetail(id, name)) },
                     onPlaylistClick = { id, name -> navController.navigateSingleTop(Routes.PlaylistDetail(id, name)) },
+                    onFolderClick = { id, name -> navController.navigateSingleTop(Routes.FolderDetail(id, name)) },
                     onExpandPlayer = { navController.navigateSingleTop(Routes.Player) },
                     onOpenSettings = { navController.navigateSingleTop(Routes.Settings) },
                     onOpenSearch = { navController.navigateSingleTop(Routes.Search) },
@@ -126,6 +128,14 @@ fun AppNavHost(
                 onBack = { navController.popBackStack() },
                 onExpandPlayer = { navController.navigateSingleTop(Routes.Player) },
                 onOpenSettings = { navController.navigateSingleTop(Routes.Settings) },
+            )
+        }
+
+        composable<Routes.FolderDetail> {
+            FolderScreen(
+                onBack = { navController.popBackStack() },
+                onOpenFolder = { id, name -> navController.navigate(Routes.FolderDetail(id, name)) },
+                onExpandPlayer = { navController.navigateSingleTop(Routes.Player) },
             )
         }
 

@@ -28,6 +28,7 @@ val CHANGELOG: List<ChangelogVersion> = listOf(
                 "plays a mix based on the artist.",
             "Queue sync on Subsonic servers: your queue and position are saved on the server, and the app " +
                 "offers to continue a queue you left on another device or app.",
+            "New Folders tab on Subsonic servers: browse your library by its folders on disk.",
             "Added an Account entry in Settings with Sign out, so you can switch servers. Signing in " +
                 "to a different server clears the previous server's downloads and caches.",
         ),
