@@ -161,11 +161,11 @@ class PlaybackConnection @Inject constructor(
      * alone: they are user settings, so starting a new album/playlist must not silently turn shuffle
      * off (with shuffle on, playback still starts on the tapped track and shuffles the rest).
      */
-    fun playTracks(tracks: List<Track>, startIndex: Int) {
+    fun playTracks(tracks: List<Track>, startIndex: Int, startPositionMs: Long = 0L) {
         val c = controller ?: return
         val items = tracks.map { mediaItemTree.trackMediaItem(it, streamCache.currentStreamSettings()) }
         if (items.isEmpty()) return
-        c.setMediaItems(items, startIndex.coerceIn(0, items.lastIndex), 0L)
+        c.setMediaItems(items, startIndex.coerceIn(0, items.lastIndex), startPositionMs.coerceAtLeast(0L))
         c.prepare()
         c.play()
     }

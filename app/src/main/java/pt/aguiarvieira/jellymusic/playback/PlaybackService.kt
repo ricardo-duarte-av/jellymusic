@@ -160,6 +160,9 @@ class PlaybackService : MediaLibraryService() {
     @Inject
     lateinit var sessionManager: pt.aguiarvieira.jellymusic.data.session.SessionManager
 
+    @Inject
+    lateinit var remoteQueueSync: RemoteQueueSync
+
     private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
 
     /** The most recent Android Auto search, reused when Auto fetches its result pages. */
@@ -441,12 +444,13 @@ class PlaybackService : MediaLibraryService() {
         override fun onTimelineChanged(timeline: androidx.media3.common.Timeline, reason: Int) =
             persistQueueIfChanged()
 
-        override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) = persistQueueIfChanged()
+        override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) =
+            persistQueueIfChanged(syncRemote = true)
 
         // Pausing is exactly when the resume point matters, and the position has moved since the last
         // structural change — so save it even though the queue itself is untouched.
         override fun onIsPlayingChanged(isPlaying: Boolean) {
-            if (!isPlaying) persistQueue()
+            if (!isPlaying) persistQueue(syncRemote = true)
         }
     }
 
@@ -454,13 +458,18 @@ class PlaybackService : MediaLibraryService() {
     private var lastPersistedIndex = -1
 
     /** Saves only on a real structural change; timeline events fire far more often than that. */
-    private fun persistQueueIfChanged() {
+    private fun persistQueueIfChanged(syncRemote: Boolean = false) {
         if (player.mediaItemCount == lastPersistedCount && player.currentMediaItemIndex == lastPersistedIndex) return
-        persistQueue()
+        persistQueue(syncRemote)
     }
 
-    private fun persistQueue() {
+    /**
+     * Saves the queue locally; with [syncRemote], also on the server for other clients (track changes,
+     * pauses and teardown only — not the periodic resume-point tick).
+     */
+    private fun persistQueue(syncRemote: Boolean = false) {
         val snapshot = queueSnapshot() ?: return
+        if (syncRemote) remoteQueueSync.push(snapshot)
         val trackChanged = player.currentMediaItemIndex != lastPersistedIndex
         lastPersistedCount = player.mediaItemCount
         lastPersistedIndex = player.currentMediaItemIndex
@@ -504,6 +513,7 @@ class PlaybackService : MediaLibraryService() {
             },
             index = player.currentMediaItemIndex.coerceAtLeast(0),
             positionMs = player.currentPosition.coerceAtLeast(0L),
+            savedAtMs = System.currentTimeMillis(),
         )
     }
 
@@ -866,6 +876,7 @@ class PlaybackService : MediaLibraryService() {
         // [serviceScope] is cancelled just below and the process often dies right after, so a
         // fire-and-forget write here would usually not land.
         queueSnapshot()?.let { snapshot ->
+            remoteQueueSync.push(snapshot)
             runBlocking { withTimeoutOrNull(QUEUE_SAVE_TIMEOUT_MS) { queueStore.save(snapshot) } }
         }
         mediaSession.release()

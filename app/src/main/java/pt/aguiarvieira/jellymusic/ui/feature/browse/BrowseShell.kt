@@ -51,6 +51,8 @@ import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.material3.adaptive.navigationsuite.ExperimentalMaterial3AdaptiveNavigationSuiteApi
 import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteScaffold
 import androidx.compose.runtime.Composable
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -110,6 +112,8 @@ fun BrowseShell(
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val capabilities by viewModel.capabilities.collectAsStateWithLifecycle()
+    val snackbarHostState = remember { SnackbarHostState() }
+    RemoteQueueOffer(snackbarHostState)
     val albumItems = viewModel.albumsPaging.collectAsLazyPagingItems()
     val albumStatuses by downloadsViewModel.albumStatuses.collectAsStateWithLifecycle()
     val playlistStatuses by downloadsViewModel.playlistStatuses.collectAsStateWithLifecycle()
@@ -152,6 +156,7 @@ fun BrowseShell(
             // The top bar and the mini player each apply the inset they need; the body sits between
             // them and must stay flush so the grid can scroll under the floating bar.
             contentWindowInsets = WindowInsets(0, 0, 0, 0),
+            snackbarHost = { SnackbarHost(snackbarHostState) },
             bottomBar = { MiniPlayer(onExpand = onExpandPlayer) },
             topBar = {
                 TopAppBar(

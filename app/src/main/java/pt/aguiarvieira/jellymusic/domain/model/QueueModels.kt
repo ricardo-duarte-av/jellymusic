@@ -22,6 +22,8 @@ data class PersistedQueue(
     val items: List<QueueTrack>,
     val index: Int,
     val positionMs: Long,
+    /** When this snapshot was taken (device clock); 0 for snapshots from older versions. */
+    val savedAtMs: Long = 0L,
 )
 
 /** Rebuild a playable [Track] from a persisted queue entry (missing fields aren't needed to play). */
