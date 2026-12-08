@@ -100,8 +100,15 @@ private const val BYTES_PER_GB = 1L shl 30
  *
  * **Pins.** The quality picked for a track is pinned while it's in the window, so the player and the
  * downloader agree on what to read and fetch. Pins of tracks that haven't started are re-decided
- * when the window moves, the network changes or the settings change. [pins] publishes them so the
- * now-playing quality label can show what is really playing.
+ * when the window moves, the network changes or the settings change; a look-ahead copy already
+ * downloaded in a *lower* quality than the new network wants is fetched again. [pins] publishes them
+ * so the now-playing quality label can show what is really playing.
+ *
+ * **Upgrading the playing track.** When the network or settings now call for a better quality than
+ * the current track is pinned to (mobile data → Wi-Fi), the better copy is downloaded in the
+ * background while the old one keeps playing. [upgradeReady] then fires, and the player switches over
+ * at the same position (see [PlaybackService]), calling [adoptUpgrade] at that moment. Downgrades
+ * never touch the playing track: a better copy keeps playing.
  *
  * Transcodes have no length and no byte ranges, and the server's output differs on every run. So a
  * partial transcode is thrown away rather than resumed. The player waits up to a second for the whole
@@ -110,6 +117,8 @@ private const val BYTES_PER_GB = 1L shl 30
  * starts on what has arrived, and seeking goes through [StreamSeekHandler]. Originals are
  * range-resumable and start playing once their first fragment lands.
  */
+// Downloader, pinning, upgrades and the reader-facing API share one lock and its state.
+@Suppress("TooManyFunctions")
 @OptIn(UnstableApi::class)
 @Singleton
 class StreamCache @Inject constructor(
@@ -186,9 +195,20 @@ class StreamCache @Inject constructor(
             ?.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "JellyMusic:StreamDownload")
             ?.apply { setReferenceCounted(false) }
 
-    private class Running(val trackId: String, val key: String, val writer: CacheWriter) {
+    private class Running(val trackId: String, val key: String, val writer: CacheWriter, val isUpgrade: Boolean) {
         @Volatile var cancelled = false
     }
+
+    /** A better copy of the playing track, being fetched or ready to switch to. */
+    private data class Upgrade(val trackId: String, val quality: StreamSettings, val ready: Boolean = false)
+
+    private var upgrade: Upgrade? = null
+    private var replanUpgrade = false
+
+    private val _upgradeReady = MutableSharedFlow<String>(extraBufferCapacity = 4)
+
+    /** Id of the playing track once a better copy of it is complete; switch to it with [adoptUpgrade]. */
+    val upgradeReady: SharedFlow<String> = _upgradeReady.asSharedFlow()
 
     init {
         trackMeteredNetwork()
@@ -232,7 +252,10 @@ class StreamCache @Inject constructor(
             // Stop a download that's no longer wanted, or that's in the way of a current track that
             // still has to come down. An original keeps what it got and resumes later.
             val current = ids.firstOrNull()
-            if (r != null && (r.trackId !in ids || (current != r.trackId && current !in completeTracks))) {
+            if (upgrade?.trackId != current) upgrade = null
+            // An upgrade is only for the playing track; once that changes it's pointless.
+            val inTheWay = current != r?.trackId && (current !in completeTracks || r?.isUpgrade == true)
+            if (r != null && (r.trackId !in ids || inTheWay)) {
                 r.cancelled = true
                 r.writer.cancel()
             }
@@ -244,21 +267,46 @@ class StreamCache @Inject constructor(
 
     /** The settings or the network changed: re-decide the quality of tracks not yet started. */
     private fun repin() {
-        synchronized(lock) { dropUnstartedPinsLocked() }
+        synchronized(lock) {
+            dropUnstartedPinsLocked()
+            replanUpgrade = true
+        }
         wake.trySend(Unit)
+    }
+
+    /**
+     * Switches the playing track's pin to the better copy announced by [upgradeReady]. Call it right
+     * as the player re-opens the track; returns the new quality, or null if the upgrade is gone.
+     */
+    fun adoptUpgrade(trackId: String): StreamSettings? = synchronized(lock) {
+        val up = upgrade?.takeIf { it.trackId == trackId && it.ready } ?: return null
+        upgrade = null
+        pinMap[trackId] = up.quality
+        publishPinsLocked()
+        up.quality
+    }
+
+    /** Gives up on switching the playing track (e.g. too little of it left to be worth it). */
+    fun dropUpgrade(trackId: String) = synchronized(lock) {
+        if (upgrade?.trackId == trackId) upgrade = null
     }
 
     private fun dropUnstartedPinsLocked() {
         val current = window.firstOrNull()
-        pinMap.keys.retainAll { id ->
-            id in window && (id == current || id == running?.trackId || id in completeTracks || id in openTracks)
+        val desired = rank(currentStreamSettings())
+        val runningId = running?.takeUnless { it.isUpgrade }?.trackId
+        // A track already started keeps its pin; a finished look-ahead copy only if it's good enough.
+        fun started(id: String) = id == current || id == runningId || id in openTracks
+        pinMap.entries.retainAll { (id, pin) ->
+            id in window && (started(id) || (id in completeTracks && rank(pin) >= desired))
         }
         publishPinsLocked()
     }
 
     private fun publishPinsLocked() {
         _pins.value = HashMap(pinMap)
-        protectedKeys = pinMap.map { (id, s) -> keyFor(id, s) }.toSet()
+        protectedKeys = pinMap.map { (id, s) -> keyFor(id, s) }.toSet() +
+            listOfNotNull(upgrade?.let { keyFor(it.trackId, it.quality) })
     }
 
     // ---- Used by StreamCacheDataSource, on the player's loading thread. ----
@@ -359,6 +407,33 @@ class StreamCache @Inject constructor(
             ?: desired
     }
 
+    /** Whether the playing track deserves a better copy than it's pinned to, under the current network. */
+    private fun planUpgradeLocked() {
+        val current = window.firstOrNull()
+        val pin = current?.let { pinMap[it] }
+        if (current == null || pin == null) {
+            upgrade = null
+            return
+        }
+        val best = chooseQuality(current)
+        upgrade = if (rank(best) > rank(pin)) Upgrade(current, best) else null
+        upgrade?.let { Log.d(TAG, "Upgrading playing $current from ${keyFor(current, pin)} to ${keyFor(current, best)}") }
+    }
+
+    /** The upgrade download still to do, or null; announces it once its copy is complete. */
+    private fun pendingUpgradeLocked(now: Long): Pair<String, StreamSettings>? {
+        val up = upgrade?.takeUnless { it.ready } ?: return null
+        val key = keyFor(up.trackId, up.quality)
+        if (isComplete(key)) {
+            upgrade = up.copy(ready = true)
+            _upgradeReady.tryEmit(up.trackId)
+            return null
+        }
+        val failedAt = failures[key]
+        if (failedAt != null && now - failedAt < RETRY_BACKOFF_MS) return null
+        return up.trackId to up.quality
+    }
+
     private fun nextJobLocked(): Pair<String, StreamSettings>? {
         val now = System.currentTimeMillis()
 
@@ -379,6 +454,11 @@ class StreamCache @Inject constructor(
 
         window.firstOrNull()?.let(::pending)?.let { return it }
         urgent?.let(::pending)?.let { return it }
+        if (replanUpgrade) {
+            replanUpgrade = false
+            planUpgradeLocked()
+        }
+        pendingUpgradeLocked(now)?.let { return it }
 
         val ahead = window.drop(1)
         if (!filling) {
@@ -400,6 +480,8 @@ class StreamCache @Inject constructor(
         // A partial transcode can't be resumed: the next run's bytes wouldn't line up with these.
         if (quality.transcode && cache.getCachedSpans(key).isNotEmpty()) cache.removeResource(key)
 
+        // An upgrade's progress isn't the playing copy's: keep it off the seek bar.
+        val isUpgrade = synchronized(lock) { upgrade?.let { it.trackId == trackId && it.quality == quality } == true }
         var published = 0L
         val writer = CacheWriter(
             writerFactory.createDataSource(),
@@ -412,13 +494,13 @@ class StreamCache @Inject constructor(
                 .build(),
             null,
         ) { requestLength, bytesCached, _ ->
-            if (bytesCached - published >= PROGRESS_STEP_BYTES) {
+            if (!isUpgrade && bytesCached - published >= PROGRESS_STEP_BYTES) {
                 published = bytesCached
                 val total = requestLength.takeIf { it != C.LENGTH_UNSET.toLong() }
                 downloadStatus.publish(trackId, StreamDownload(bytesCached, total, complete = false))
             }
         }
-        val job = Running(trackId, key, writer)
+        val job = Running(trackId, key, writer, isUpgrade)
         synchronized(lock) { running = job }
         onFetchStarted?.invoke()
         val started = System.currentTimeMillis()
@@ -427,17 +509,25 @@ class StreamCache @Inject constructor(
             writer.cache()
             Log.d(TAG, "Cached $key in ${System.currentTimeMillis() - started} ms")
             failures.remove(key)
-            publishProgress(trackId, key)
-            completeTracks += trackId
-            removeLowerQualities(trackId, quality)
-            _completed.tryEmit(trackId)
+            if (!isUpgrade) publishProgress(trackId, key)
+            if (isUpgrade) {
+                // The old copy is still being played from; it's left for the cache to evict.
+                synchronized(lock) {
+                    upgrade = upgrade?.takeIf { it.trackId == trackId && it.quality == quality }?.copy(ready = true)
+                }
+                _upgradeReady.tryEmit(trackId)
+            } else {
+                completeTracks += trackId
+                removeLowerQualities(trackId, quality)
+                _completed.tryEmit(trackId)
+            }
         } catch (e: IOException) {
             if (!job.cancelled) {
                 Log.w(TAG, "Download of $key failed", e)
                 failures[key] = System.currentTimeMillis()
             }
             if (quality.transcode) runCatching { cache.removeResource(key) }
-            publishProgress(trackId, key)
+            if (!isUpgrade) publishProgress(trackId, key)
         } finally {
             downloadWakeLock?.release()
             synchronized(lock) {
@@ -494,6 +584,11 @@ class StreamCache @Inject constructor(
          */
         fun streamUri(trackId: String, reload: Int = 0): String =
             "$STREAM_SCHEME://track/$trackId" + if (reload > 0) "?reload=$reload" else ""
+
+        private val reloads = java.util.concurrent.atomic.AtomicInteger()
+
+        /** A fresh URI for [trackId], so the player re-prepares it in place. */
+        fun reloadUri(trackId: String): String = streamUri(trackId, reloads.incrementAndGet())
 
         fun isStreamUri(uri: Uri?): Boolean = uri?.scheme == STREAM_SCHEME
 

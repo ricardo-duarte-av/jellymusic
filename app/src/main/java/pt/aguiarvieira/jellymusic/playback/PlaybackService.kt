@@ -774,6 +774,8 @@ class PlaybackService : MediaLibraryService() {
         // Keep queued items' recorded quality in line with what the streaming cache picks, and send
         // any batched Jellyfin reports whenever it powers the radio up for a download anyway.
         serviceScope.launch { streamCache.pins.collect { player.applyPinnedQualities(it) } }
+        // Mobile data → Wi-Fi mid-track: switch the playing track to the better copy once it's fetched.
+        StreamUpgradeHandler({ player }, streamCache, serviceScope)
         streamCache.onFetchStarted = {
             playbackReporter.flush()
             listenScrobbler.flush()

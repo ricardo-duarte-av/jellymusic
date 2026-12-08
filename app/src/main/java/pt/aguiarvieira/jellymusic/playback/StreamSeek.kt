@@ -26,7 +26,6 @@ class StreamSeekHandler(
     private class Pending(val mediaId: String, val positionMs: Long)
 
     private var pending: Pending? = null
-    private var reloads = 0
 
     init {
         scope.launch {
@@ -61,7 +60,7 @@ class StreamSeekHandler(
         val index = p.currentMediaItemIndex
         // A different URI makes the player prepare the item afresh, this time from a complete file.
         val trackId = target.mediaId.removePrefix("track/")
-        p.replaceMediaItem(index, item.buildUpon().setUri(StreamCache.streamUri(trackId, ++reloads)).build())
+        p.replaceMediaItem(index, item.buildUpon().setUri(StreamCache.reloadUri(trackId)).build())
         p.seekTo(index, target.positionMs)
     }
 }
