@@ -14,6 +14,7 @@ import pt.aguiarvieira.jellymusic.domain.model.StreamSettings
 import pt.aguiarvieira.jellymusic.data.download.FavoriteDownloadSyncManager
 import pt.aguiarvieira.jellymusic.data.settings.SettingsStore
 import pt.aguiarvieira.jellymusic.domain.model.TrackAudioInfo
+import pt.aguiarvieira.jellymusic.domain.model.BackendCapabilities
 import pt.aguiarvieira.jellymusic.domain.repository.MusicRepository
 import pt.aguiarvieira.jellymusic.playback.PlaybackConnection
 import pt.aguiarvieira.jellymusic.playback.PlaybackProgress
@@ -44,6 +45,8 @@ class PlaybackViewModelTest {
         every { connection.queue } returns MutableStateFlow(emptyList<QueueItem>())
         // The VM reads the current track's favourite state on init.
         coEvery { repository.getFavorite(any(), any()) } returns Result.success(false)
+        coEvery { repository.getRating(any(), any()) } returns Result.success(null)
+        every { repository.capabilities } returns MutableStateFlow(BackendCapabilities.JELLYFIN)
         // Lyrics default to off, so the VM never reaches the repository for them.
         every { settingsStore.lyricsEnabled } returns MutableStateFlow(false)
         return PlaybackViewModel(connection, repository, favoriteSyncManager, settingsStore, ReplayGainStatus(), StreamDownloadStatus())

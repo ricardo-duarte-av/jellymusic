@@ -90,6 +90,9 @@ interface MusicRepository {
 
     // --- Server-specific extras. Defaults mean "not supported"; check [capabilities] first. ---
 
+    /** The user's 1–5 star rating of [itemId], or null when unrated. */
+    suspend fun getRating(itemId: String, kind: ItemKind): Result<Int?> = Result.success(null)
+
     /** Sets the user's 1–5 star rating on [itemId]; 0 clears it. */
     suspend fun setRating(itemId: String, rating: Int): Result<Unit> = unsupported()
 

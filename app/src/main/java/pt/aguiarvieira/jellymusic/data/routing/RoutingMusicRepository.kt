@@ -110,6 +110,8 @@ class RoutingMusicRepository @Inject constructor(
     override suspend fun search(query: String, libraryId: String?): Result<SearchResults> =
         current.search(query, libraryId)
 
+    override suspend fun getRating(itemId: String, kind: ItemKind): Result<Int?> = current.getRating(itemId, kind)
+
     override suspend fun setRating(itemId: String, rating: Int): Result<Unit> = current.setRating(itemId, rating)
 
     override suspend fun getArtistInfo(artistId: String): Result<ArtistInfo?> = current.getArtistInfo(artistId)

@@ -6,12 +6,15 @@ import androidx.lifecycle.viewModelScope
 import androidx.navigation.toRoute
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import pt.aguiarvieira.jellymusic.core.image.ImageCacheManager
 import pt.aguiarvieira.jellymusic.data.download.FavoriteDownloadSyncManager
 import pt.aguiarvieira.jellymusic.domain.model.Album
+import pt.aguiarvieira.jellymusic.domain.model.ArtistInfo
+import pt.aguiarvieira.jellymusic.domain.model.BackendCapabilities
 import pt.aguiarvieira.jellymusic.domain.model.ItemKind
 import pt.aguiarvieira.jellymusic.domain.model.Track
 import pt.aguiarvieira.jellymusic.domain.repository.MusicRepository
@@ -43,9 +46,19 @@ class AlbumDetailViewModel @Inject constructor(
     private val _isRefreshing = MutableStateFlow(false)
     val isRefreshing = _isRefreshing.asStateFlow()
 
+    val capabilities: StateFlow<BackendCapabilities> = musicRepository.capabilities
+
+    /** The album's 1–5 star rating (0 = unrated), on servers with ratings. */
+    private val _rating = MutableStateFlow(0)
+    val rating = _rating.asStateFlow()
+
     init {
         viewModelScope.launch {
             _tracks.value = musicRepository.getAlbumTracks(args.albumId).toContentState()
+        }
+        // Servers without ratings answer null at no cost, so no need to wait for capabilities.
+        viewModelScope.launch {
+            musicRepository.getRating(args.albumId, ItemKind.ALBUM).onSuccess { _rating.value = it ?: 0 }
         }
         viewModelScope.launch {
             musicRepository.getFavorite(args.albumId, ItemKind.ALBUM).onSuccess { _isFavorite.value = it }
@@ -70,6 +83,14 @@ class AlbumDetailViewModel @Inject constructor(
 
     fun toggleFavorite() =
         toggleFavoriteIn(_isFavorite, musicRepository, favoriteSyncManager, args.albumId, ItemKind.ALBUM)
+
+    fun setRating(rating: Int) {
+        val previous = _rating.value
+        _rating.value = rating
+        viewModelScope.launch {
+            musicRepository.setRating(args.albumId, rating).onFailure { _rating.value = previous }
+        }
+    }
 
     fun toggleTrackFavorite(track: Track) =
         toggleTrackFavoriteIn(_tracks, musicRepository, favoriteSyncManager, track)
@@ -149,9 +170,20 @@ class ArtistDetailViewModel @Inject constructor(
     private val _isRefreshing = MutableStateFlow(false)
     val isRefreshing = _isRefreshing.asStateFlow()
 
+    private val _info = MutableStateFlow<ArtistInfo?>(null)
+
+    /** Biography and similar artists, when the server has them. */
+    val info = _info.asStateFlow()
+
+    private val _mixLoading = MutableStateFlow(false)
+    val mixLoading = _mixLoading.asStateFlow()
+
     init {
         viewModelScope.launch {
             _albums.value = musicRepository.getArtistAlbums(args.artistId).toContentState()
+        }
+        viewModelScope.launch {
+            _info.value = musicRepository.getArtistInfo(args.artistId).getOrNull()
         }
         viewModelScope.launch {
             musicRepository.getFavorite(args.artistId, ItemKind.ARTIST).onSuccess { _isFavorite.value = it }
@@ -175,6 +207,17 @@ class ArtistDetailViewModel @Inject constructor(
 
     fun toggleFavorite() =
         toggleFavoriteIn(_isFavorite, musicRepository, favoriteSyncManager, args.artistId, ItemKind.ARTIST)
+
+    /** Fetches a mix seeded by this artist and hands it to [onReady] (empty when there's none). */
+    fun loadMix(onReady: (List<Track>) -> Unit) {
+        if (_mixLoading.value) return
+        _mixLoading.value = true
+        viewModelScope.launch {
+            val tracks = musicRepository.getArtistMix(args.artistId).getOrDefault(emptyList())
+            _mixLoading.value = false
+            onReady(tracks)
+        }
+    }
 }
 
 /**

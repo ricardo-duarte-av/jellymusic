@@ -114,6 +114,7 @@ fun AppNavHost(
                 ArtistDetailScreen(
                     onBack = { navController.popBackStack() },
                     onAlbumClick = { id, name, art -> navController.navigateSingleTop(Routes.AlbumDetail(id, name, art)) },
+                    onArtistClick = { id, name -> navController.navigate(Routes.ArtistDetail(id, name)) },
                     onExpandPlayer = { navController.navigateSingleTop(Routes.Player) },
                     onOpenSettings = { navController.navigateSingleTop(Routes.Settings) },
                 )

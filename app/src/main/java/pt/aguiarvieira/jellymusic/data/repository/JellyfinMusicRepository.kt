@@ -6,6 +6,7 @@ import pt.aguiarvieira.jellymusic.data.jellyfin.StreamUrlBuilder
 import pt.aguiarvieira.jellymusic.domain.model.Album
 import pt.aguiarvieira.jellymusic.domain.model.AlbumSort
 import pt.aguiarvieira.jellymusic.domain.model.Artist
+import pt.aguiarvieira.jellymusic.domain.model.ArtistInfo
 import pt.aguiarvieira.jellymusic.domain.model.BackendCapabilities
 import pt.aguiarvieira.jellymusic.domain.model.ItemKind
 import pt.aguiarvieira.jellymusic.domain.model.LyricLine
@@ -38,7 +39,9 @@ import kotlinx.coroutines.withContext
 import org.jellyfin.sdk.api.client.ApiClient
 import org.jellyfin.sdk.api.client.exception.InvalidStatusException
 import org.jellyfin.sdk.api.operations.ArtistsApi
+import org.jellyfin.sdk.api.operations.InstantMixApi
 import org.jellyfin.sdk.api.operations.ItemsApi
+import org.jellyfin.sdk.api.operations.LibraryApi
 import org.jellyfin.sdk.api.operations.LyricsApi
 import org.jellyfin.sdk.api.operations.PlaylistsApi
 import org.jellyfin.sdk.api.operations.UserLibraryApi
@@ -71,6 +74,11 @@ private const val TICKS_PER_MS = 10_000L
 // browse should surface a handful of quick picks, not the whole catalogue — and it keeps the node
 // well under the Binder transaction limit.
 private const val SMART_NODE_LIMIT = 100
+private const val SIMILAR_ARTIST_LIMIT = 12
+private const val MIX_LIMIT = 50
+
+private fun String.stripHtmlTags(): String =
+    replace(Regex("<br\\s*/?>", RegexOption.IGNORE_CASE), "\n").replace(Regex("<[^>]+>"), "").trim()
 
 @Singleton
 class JellyfinMusicRepository @Inject constructor(
@@ -412,6 +420,35 @@ class JellyfinMusicRepository @Inject constructor(
                 playlists = playlists.await(),
             )
         }
+    }
+
+    override suspend fun getArtistInfo(artistId: String): Result<ArtistInfo?> = query { api ->
+        val uuid = UUID.fromString(artistId)
+        coroutineScope {
+            val overview = async {
+                ItemsApi(api).getItems(GetItemsRequest(ids = listOf(uuid), fields = listOf(ItemFields.OVERVIEW)))
+                    .content.items.firstOrNull()?.overview
+            }
+            val similar = async {
+                runCatching {
+                    LibraryApi(api).getSimilarArtists(itemId = uuid, limit = SIMILAR_ARTIST_LIMIT)
+                        .content.items.map { it.toArtist(urlBuilder) }
+                }.getOrDefault(emptyList())
+            }
+            val bio = overview.await()?.stripHtmlTags()?.takeIf { it.isNotBlank() }
+            val artists = similar.await()
+            if (bio == null && artists.isEmpty()) null else ArtistInfo(biography = bio, similarArtists = artists)
+        }
+    }
+
+    /** Jellyfin's Instant Mix for the artist. */
+    override suspend fun getArtistMix(artistId: String): Result<List<Track>> = query { api ->
+        InstantMixApi(api).getInstantMixFromArtists(
+            itemId = UUID.fromString(artistId),
+            limit = MIX_LIMIT,
+            fields = listOf(ItemFields.MEDIA_SOURCES),
+            enableUserData = true,
+        ).content.items.map { it.toTrack(urlBuilder) }
     }
 
     override val capabilities: StateFlow<BackendCapabilities> = MutableStateFlow(BackendCapabilities.JELLYFIN)

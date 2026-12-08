@@ -22,6 +22,10 @@ val CHANGELOG: List<ChangelogVersion> = listOf(
             "Subsonic support: connect to Navidrome, Gonic and other (Open)Subsonic servers. The connect " +
                 "screen detects the server type. Browsing, search, favourites, lyrics, ReplayGain, " +
                 "transcoding, downloads and Android Auto all work on Subsonic too.",
+            "Rate songs and albums with 1–5 stars on Subsonic servers (star button in the player and on " +
+                "album pages).",
+            "Artist pages show the artist's biography and similar artists, and an Artist mix button that " +
+                "plays a mix based on the artist.",
             "Added an Account entry in Settings with Sign out, so you can switch servers. Signing in " +
                 "to a different server clears the previous server's downloads and caches.",
         ),

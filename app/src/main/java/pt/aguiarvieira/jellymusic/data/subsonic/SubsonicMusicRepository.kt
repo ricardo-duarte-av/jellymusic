@@ -320,6 +320,15 @@ class SubsonicMusicRepository @Inject constructor(
         Unit
     }
 
+    override suspend fun getRating(itemId: String, kind: ItemKind): Result<Int?> = query {
+        when (kind) {
+            ItemKind.TRACK -> song(itemId).userRating
+            ItemKind.ALBUM -> album(itemId).userRating
+            ItemKind.ARTIST -> artist(itemId).userRating
+            ItemKind.PLAYLIST -> null
+        }?.takeIf { it > 0 }
+    }
+
     override suspend fun setRating(itemId: String, rating: Int): Result<Unit> = query {
         client.call("setRating", listOf("id" to itemId, "rating" to rating.coerceIn(0, 5)))
         Unit

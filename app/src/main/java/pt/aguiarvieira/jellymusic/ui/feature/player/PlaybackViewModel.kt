@@ -21,6 +21,7 @@ import pt.aguiarvieira.jellymusic.domain.model.Track
 import pt.aguiarvieira.jellymusic.domain.model.TrackAudioInfo
 import pt.aguiarvieira.jellymusic.data.download.FavoriteDownloadSyncManager
 import pt.aguiarvieira.jellymusic.data.settings.SettingsStore
+import pt.aguiarvieira.jellymusic.domain.model.BackendCapabilities
 import pt.aguiarvieira.jellymusic.domain.model.ItemKind
 import pt.aguiarvieira.jellymusic.domain.repository.MusicRepository
 import pt.aguiarvieira.jellymusic.playback.PlaybackConnection
@@ -73,12 +74,29 @@ class PlaybackViewModel @Inject constructor(
     private val _isFavorite = MutableStateFlow(false)
     val isFavorite: StateFlow<Boolean> = _isFavorite.asStateFlow()
 
+    /** The current track's 1–5 star rating (0 = unrated); only shown when the server has ratings. */
+    private val _rating = MutableStateFlow(0)
+    val rating: StateFlow<Int> = _rating.asStateFlow()
+
+    val capabilities: StateFlow<BackendCapabilities> = musicRepository.capabilities
+
     init {
         viewModelScope.launch {
             connection.state.map { it.trackId }.distinctUntilChanged().collectLatest { trackId ->
                 _isFavorite.value =
                     trackId?.let { musicRepository.getFavorite(it, ItemKind.TRACK).getOrDefault(false) } ?: false
+                // Servers without ratings answer null without a request.
+                _rating.value = trackId?.let { musicRepository.getRating(it, ItemKind.TRACK).getOrNull() } ?: 0
             }
+        }
+    }
+
+    fun setRating(rating: Int) {
+        val trackId = state.value.trackId ?: return
+        val previous = _rating.value
+        _rating.value = rating
+        viewModelScope.launch {
+            musicRepository.setRating(trackId, rating).onFailure { _rating.value = previous }
         }
     }
 

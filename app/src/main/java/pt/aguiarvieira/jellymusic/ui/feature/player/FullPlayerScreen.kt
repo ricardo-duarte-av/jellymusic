@@ -89,6 +89,7 @@ import pt.aguiarvieira.jellymusic.playback.QueueItem
 import pt.aguiarvieira.jellymusic.playback.RepeatMode
 import pt.aguiarvieira.jellymusic.ui.components.ArtworkImage
 import pt.aguiarvieira.jellymusic.ui.components.FavoriteToggleButton
+import pt.aguiarvieira.jellymusic.ui.components.RatingButton
 import pt.aguiarvieira.jellymusic.ui.components.NOW_PLAYING_ART_KEY
 import pt.aguiarvieira.jellymusic.ui.components.nowPlayingContainerTransform
 import pt.aguiarvieira.jellymusic.ui.components.sharedElementArt
@@ -109,6 +110,8 @@ fun FullPlayerScreen(
     val appliedGain by viewModel.appliedGain.collectAsStateWithLifecycle()
     val queue by viewModel.queue.collectAsStateWithLifecycle()
     val isFavorite by viewModel.isFavorite.collectAsStateWithLifecycle()
+    val rating by viewModel.rating.collectAsStateWithLifecycle()
+    val capabilities by viewModel.capabilities.collectAsStateWithLifecycle()
     val lyricsState by viewModel.lyrics.collectAsStateWithLifecycle()
 
     var showQueue by remember { mutableStateOf(false) }
@@ -154,6 +157,9 @@ fun FullPlayerScreen(
                     }
                 },
                 actions = {
+                    if (state.hasMedia && capabilities.ratings) {
+                        RatingButton(rating = rating, onRate = viewModel::setRating)
+                    }
                     if (state.hasMedia) {
                         FavoriteToggleButton(favorite = isFavorite, onToggle = { viewModel.toggleFavorite() })
                     }

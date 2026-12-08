@@ -1,5 +1,11 @@
 package pt.aguiarvieira.jellymusic.ui.feature.detail
 
+import androidx.compose.ui.platform.LocalContext
+
+import android.widget.Toast
+
+import androidx.compose.foundation.lazy.grid.GridItemSpan
+
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
@@ -87,6 +93,7 @@ import pt.aguiarvieira.jellymusic.ui.components.fastExitFade
 import pt.aguiarvieira.jellymusic.ui.components.sharedElementArt
 import pt.aguiarvieira.jellymusic.ui.components.FavoriteMarker
 import pt.aguiarvieira.jellymusic.ui.components.FavoriteToggleButton
+import pt.aguiarvieira.jellymusic.ui.components.RatingButton
 import pt.aguiarvieira.jellymusic.ui.components.TrackListDetailSkeleton
 import pt.aguiarvieira.jellymusic.ui.components.TrackRow
 import pt.aguiarvieira.jellymusic.ui.components.bottomInset
@@ -118,6 +125,8 @@ fun AlbumDetailScreen(
 ) {
     val tracksState by viewModel.tracks.collectAsStateWithLifecycle()
     val isFavorite by viewModel.isFavorite.collectAsStateWithLifecycle()
+    val rating by viewModel.rating.collectAsStateWithLifecycle()
+    val capabilities by viewModel.capabilities.collectAsStateWithLifecycle()
     val isRefreshing by viewModel.isRefreshing.collectAsStateWithLifecycle()
     val trackStatuses by downloadsViewModel.trackStatuses.collectAsStateWithLifecycle()
     val downloadSettings by downloadsViewModel.downloadSettings.collectAsStateWithLifecycle()
@@ -179,6 +188,7 @@ fun AlbumDetailScreen(
                     }
                 },
                 actions = {
+                    if (capabilities.ratings) RatingButton(rating = rating, onRate = viewModel::setRating)
                     FavoriteToggleButton(favorite = isFavorite, onToggle = { viewModel.toggleFavorite() })
                     IconButton(onClick = onOpenSettings) {
                         Icon(Icons.Filled.Settings, contentDescription = "Settings")
@@ -866,11 +876,16 @@ private fun TrackListDetail(
 fun ArtistDetailScreen(
     onBack: () -> Unit,
     onAlbumClick: (String, String, String?) -> Unit,
+    onArtistClick: (String, String) -> Unit,
     onExpandPlayer: () -> Unit,
     onOpenSettings: () -> Unit,
     viewModel: ArtistDetailViewModel = hiltViewModel(),
+    playbackViewModel: PlaybackViewModel = hiltViewModel(),
 ) {
     val albums by viewModel.albums.collectAsStateWithLifecycle()
+    val info by viewModel.info.collectAsStateWithLifecycle()
+    val mixLoading by viewModel.mixLoading.collectAsStateWithLifecycle()
+    val context = LocalContext.current
     val isFavorite by viewModel.isFavorite.collectAsStateWithLifecycle()
     val isRefreshing by viewModel.isRefreshing.collectAsStateWithLifecycle()
     ArtistDetailContent(
@@ -884,6 +899,23 @@ fun ArtistDetailScreen(
         onOpenSettings = onOpenSettings,
         favorite = isFavorite,
         onToggleFavorite = { viewModel.toggleFavorite() },
+        header = {
+            ArtistHeader(
+                info = info,
+                mixLoading = mixLoading,
+                onPlayMix = {
+                    viewModel.loadMix { tracks ->
+                        if (tracks.isEmpty()) {
+                            Toast.makeText(context, "No mix available for this artist", Toast.LENGTH_SHORT).show()
+                        } else {
+                            playbackViewModel.play(tracks, 0)
+                            onExpandPlayer()
+                        }
+                    }
+                },
+                onArtistClick = onArtistClick,
+            )
+        },
     )
 }
 
@@ -900,6 +932,7 @@ private fun ArtistDetailContent(
     onOpenSettings: () -> Unit,
     favorite: Boolean? = null,
     onToggleFavorite: (Boolean) -> Unit = {},
+    header: @Composable () -> Unit = {},
 ) {
     Scaffold(
         topBar = {
@@ -937,6 +970,7 @@ private fun ArtistDetailContent(
                         modifier = Modifier.fillMaxSize().padding(horizontal = 8.dp),
                         contentPadding = padding.bottomInset(),
                     ) {
+                        item(span = { GridItemSpan(maxLineSpan) }) { header() }
                         items(albumsState.value, key = { it.id }) { album ->
                             AlbumCard(album, onClick = { onAlbumClick(album.id, album.name, album.artworkUrl) })
                         }
