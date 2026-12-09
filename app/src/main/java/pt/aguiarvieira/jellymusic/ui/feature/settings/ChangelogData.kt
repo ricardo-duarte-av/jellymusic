@@ -18,6 +18,11 @@ val CHANGELOG: List<ChangelogVersion> = listOf(
     ChangelogVersion(
         version = null,
         date = null,
+        changes = emptyList(),
+    ),
+    ChangelogVersion(
+        version = "0.1.102",
+        date = "09/12/2026",
         changes = listOf(
             "Moving from mobile data to Wi-Fi mid-song now upgrades the playing song to your Wi-Fi " +
                 "streaming quality, switching over with a brief fade (skipped near the end of a song). " +
