@@ -38,6 +38,7 @@ import pt.aguiarvieira.jellymusic.domain.model.Album
 import pt.aguiarvieira.jellymusic.domain.model.AlbumDownloadStatus
 import pt.aguiarvieira.jellymusic.domain.model.Artist
 import pt.aguiarvieira.jellymusic.domain.model.Playlist
+import pt.aguiarvieira.jellymusic.domain.model.QueueSourceType
 import pt.aguiarvieira.jellymusic.ui.feature.downloads.AlbumArtDownloadBadge
 import pt.aguiarvieira.jellymusic.ui.feature.downloads.AlbumDownloadBar
 
@@ -89,6 +90,12 @@ fun AlbumCard(
                 FavoriteArtworkMarker(
                     favorite = album.isFavorite,
                     modifier = Modifier.align(Alignment.TopStart),
+                )
+                // Marks the album the queue was started from.
+                SourceNowPlayingBadge(
+                    type = QueueSourceType.ALBUM,
+                    id = album.id,
+                    modifier = Modifier.align(Alignment.BottomStart).padding(14.dp),
                 )
             }
             Column(modifier = Modifier.padding(start = 12.dp, end = 12.dp, bottom = 10.dp)) {
@@ -165,6 +172,12 @@ fun ArtistCard(artist: Artist, onClick: () -> Unit, modifier: Modifier = Modifie
                 favorite = artist.isFavorite,
                 modifier = Modifier.align(Alignment.BottomEnd),
             )
+            // Marks the artist whose mix is playing.
+            SourceNowPlayingBadge(
+                type = QueueSourceType.ARTIST,
+                id = artist.id,
+                modifier = Modifier.align(Alignment.BottomStart),
+            )
         }
         Spacer(Modifier.height(8.dp))
         Text(
@@ -220,6 +233,11 @@ fun PlaylistCard(
                 FavoriteArtworkMarker(
                     favorite = playlist.isFavorite,
                     modifier = Modifier.align(Alignment.TopStart),
+                )
+                SourceNowPlayingBadge(
+                    type = QueueSourceType.PLAYLIST,
+                    id = playlist.id,
+                    modifier = Modifier.align(Alignment.BottomStart).padding(14.dp),
                 )
             }
             Column(modifier = Modifier.padding(start = 12.dp, end = 12.dp, bottom = 10.dp)) {

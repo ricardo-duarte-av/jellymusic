@@ -36,11 +36,9 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.outlined.FavoriteBorder
-import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Save
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Shuffle
-import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.DropdownMenu
@@ -104,6 +102,11 @@ import pt.aguiarvieira.jellymusic.ui.feature.downloads.DownloadTarget
 import pt.aguiarvieira.jellymusic.ui.feature.downloads.DownloadsViewModel
 import pt.aguiarvieira.jellymusic.ui.feature.downloads.TrackDownloadBar
 import pt.aguiarvieira.jellymusic.ui.feature.downloads.TrackDownloadIndicator
+import pt.aguiarvieira.jellymusic.ui.components.LocalNowPlaying
+import pt.aguiarvieira.jellymusic.ui.components.NowPlayingBars
+import pt.aguiarvieira.jellymusic.ui.components.SourcePlayButton
+import pt.aguiarvieira.jellymusic.domain.model.QueueSource
+import pt.aguiarvieira.jellymusic.domain.model.QueueSourceType
 import pt.aguiarvieira.jellymusic.ui.feature.player.MiniPlayer
 import pt.aguiarvieira.jellymusic.ui.feature.player.PlaybackViewModel
 import pt.aguiarvieira.jellymusic.ui.theme.AlbumTheme
@@ -159,6 +162,9 @@ fun AlbumDetailScreen(
     // the first frame, before tracks load.
     val loadedArt = (tracksState as? ContentState.Data)?.value?.firstOrNull()?.artworkUrl
     val heroArt = loadedArt ?: viewModel.heroArtworkUrl
+    val albumSource = remember(viewModel) {
+        QueueSource(QueueSourceType.ALBUM, viewModel.albumId, viewModel.title)
+    }
     AlbumTheme(artworkUrl = heroArt) {
     Scaffold(
         // Transparent so the Scaffold draws no opaque fill of its own: without this it defaults to an
@@ -238,8 +244,9 @@ fun AlbumDetailScreen(
                         tracks = state.value,
                         heroArtworkUrl = heroArt,
                         playingTrackId = playingTrackId,
-                        onPlay = playbackViewModel::play,
-                        onShufflePlay = playbackViewModel::playShuffled,
+                        onPlay = { list, index -> playbackViewModel.play(list, index, albumSource) },
+                        onShufflePlay = { playbackViewModel.playShuffled(it, albumSource) },
+                        onTogglePlayback = playbackViewModel::togglePlayPause,
                         trackStatuses = trackStatuses,
                         onRequestDownload = { pendingDownload = DownloadTarget.TrackItem(it) },
                         onRemoveTrack = downloadsViewModel::removeTrack,
@@ -264,6 +271,7 @@ private fun AlbumTrackList(
     playingTrackId: String?,
     onPlay: (List<Track>, Int) -> Unit,
     onShufflePlay: (List<Track>) -> Unit,
+    onTogglePlayback: () -> Unit,
     trackStatuses: Map<String, TrackDownloadStatus>,
     onRequestDownload: (Track) -> Unit,
     onRemoveTrack: (String) -> Unit,
@@ -326,10 +334,12 @@ private fun AlbumTrackList(
         stickyHeader(key = "header") {
             AlbumHeader(
                 title = title,
+                albumId = albumId,
                 artist = tracks.firstOrNull()?.artist,
                 trackCount = tracks.size,
                 onPlay = { onPlay(tracks, 0) },
                 onShuffle = { onShufflePlay(tracks) },
+                onTogglePlayback = onTogglePlayback,
             )
         }
         val multiDisc = tracks.mapNotNull { it.discNumber }.distinct().size > 1
@@ -453,10 +463,12 @@ private fun DiscCard(
 @Composable
 private fun AlbumHeader(
     title: String,
+    albumId: String,
     artist: String?,
     trackCount: Int,
     onPlay: () -> Unit,
     onShuffle: () -> Unit,
+    onTogglePlayback: () -> Unit,
 ) {
     Column(modifier = Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surface)) {
     Column(
@@ -485,13 +497,15 @@ private fun AlbumHeader(
             )
         }
         Spacer(Modifier.height(16.dp))
-        // (5) Play (enqueue + play) and Shuffle (enqueue in order with shuffle mode on).
+        // (5) Play (enqueue + play) and Shuffle (enqueue in order with shuffle mode on). While this
+        // album is the queue, Play becomes Pause/Resume rather than restarting it.
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            Button(onClick = onPlay) {
-                Icon(Icons.Filled.PlayArrow, contentDescription = null)
-                Spacer(Modifier.width(8.dp))
-                Text("Play")
-            }
+            SourcePlayButton(
+                type = QueueSourceType.ALBUM,
+                id = albumId,
+                onPlay = onPlay,
+                onTogglePlayback = onTogglePlayback,
+            )
             FilledTonalButton(onClick = onShuffle) {
                 Icon(Icons.Filled.Shuffle, contentDescription = null)
                 Spacer(Modifier.width(8.dp))
@@ -576,11 +590,15 @@ private fun TrackCard(
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Box(modifier = Modifier.width(28.dp), contentAlignment = Alignment.Center) {
-                        Text(
-                            text = track.trackNumber?.toString() ?: "•",
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = onContainerVariant,
-                        )
+                        if (playing) {
+                            NowPlayingBars(playing = LocalNowPlaying.current.isPlaying, color = onContainer)
+                        } else {
+                            Text(
+                                text = track.trackNumber?.toString() ?: "•",
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = onContainerVariant,
+                            )
+                        }
                     }
                     Spacer(Modifier.width(8.dp))
                     Column(modifier = Modifier.weight(1f)) {
@@ -695,6 +713,9 @@ fun PlaylistDetailScreen(
     val trackStatuses by downloadsViewModel.trackStatuses.collectAsStateWithLifecycle()
     val downloadSettings by downloadsViewModel.downloadSettings.collectAsStateWithLifecycle()
     var pendingDownload by remember { mutableStateOf<DownloadTarget?>(null) }
+    val playlistSource = remember(viewModel) {
+        QueueSource(QueueSourceType.PLAYLIST, viewModel.playlistId, viewModel.title)
+    }
     // Same as the album screen: only the playing track's identity matters here (it tints that row).
     val playingTrackId by remember(playbackViewModel) {
         playbackViewModel.state.map { it.trackId }.distinctUntilChanged()
@@ -720,8 +741,10 @@ fun PlaylistDetailScreen(
         onBack = onBack,
         onExpandPlayer = onExpandPlayer,
         onOpenSettings = onOpenSettings,
-        onPlay = playbackViewModel::play,
-        onShufflePlay = playbackViewModel::playShuffled,
+        source = playlistSource,
+        onPlay = { list, index -> playbackViewModel.play(list, index, playlistSource) },
+        onShufflePlay = { playbackViewModel.playShuffled(it, playlistSource) },
+        onTogglePlayback = playbackViewModel::togglePlayPause,
         showTrackArtwork = true,
         playingTrackId = playingTrackId,
         trackStatuses = trackStatuses,
@@ -744,8 +767,11 @@ private fun TrackListDetail(
     onBack: () -> Unit,
     onExpandPlayer: () -> Unit,
     onOpenSettings: () -> Unit,
+    /** The item this list plays as; its Play button turns into Pause/Resume while it's the queue. */
+    source: QueueSource,
     onPlay: (List<Track>, Int) -> Unit,
     onShufflePlay: (List<Track>) -> Unit,
+    onTogglePlayback: () -> Unit,
     showTrackArtwork: Boolean = false,
     /** Id of the track playing right now; its row wears the tertiary accent, as on the album screen. */
     playingTrackId: String? = null,
@@ -815,11 +841,12 @@ private fun TrackListDetail(
                                 // Play (enqueue + play) and Shuffle (enqueue in order with shuffle
                                 // mode on), matching the album viewer.
                                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                                    Button(onClick = { onPlay(tracks, 0) }) {
-                                        Icon(Icons.Filled.PlayArrow, contentDescription = null)
-                                        Spacer(Modifier.width(8.dp))
-                                        Text("Play")
-                                    }
+                                    SourcePlayButton(
+                                        type = source.type,
+                                        id = source.id,
+                                        onPlay = { onPlay(tracks, 0) },
+                                        onTogglePlayback = onTogglePlayback,
+                                    )
                                     FilledTonalButton(onClick = { onShufflePlay(tracks) }) {
                                         Icon(Icons.Filled.Shuffle, contentDescription = null)
                                         Spacer(Modifier.width(8.dp))
@@ -902,17 +929,20 @@ fun ArtistDetailScreen(
         header = {
             ArtistHeader(
                 info = info,
+                artistId = viewModel.artistId,
                 mixLoading = mixLoading,
                 onPlayMix = {
                     viewModel.loadMix { tracks ->
                         if (tracks.isEmpty()) {
                             Toast.makeText(context, "No mix available for this artist", Toast.LENGTH_SHORT).show()
                         } else {
-                            playbackViewModel.play(tracks, 0)
+                            val source = QueueSource(QueueSourceType.ARTIST, viewModel.artistId, viewModel.title)
+                            playbackViewModel.play(tracks, 0, source)
                             onExpandPlayer()
                         }
                     }
                 },
+                onTogglePlayback = playbackViewModel::togglePlayPause,
                 onArtistClick = onArtistClick,
             )
         },

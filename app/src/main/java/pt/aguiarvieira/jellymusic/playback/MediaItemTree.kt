@@ -12,6 +12,8 @@ import pt.aguiarvieira.jellymusic.data.settings.SettingsStore
 import pt.aguiarvieira.jellymusic.domain.model.Album
 import pt.aguiarvieira.jellymusic.domain.model.Artist
 import pt.aguiarvieira.jellymusic.domain.model.Playlist
+import pt.aguiarvieira.jellymusic.domain.model.QueueSource
+import pt.aguiarvieira.jellymusic.domain.model.QueueSourceType
 import pt.aguiarvieira.jellymusic.domain.model.StreamSettings
 import pt.aguiarvieira.jellymusic.domain.model.Track
 import pt.aguiarvieira.jellymusic.domain.model.toTrack
@@ -225,6 +227,27 @@ class MediaItemTree @Inject constructor(
                 // Already playable / has a URI, or something we don't recognise — pass through.
                 else -> listOf(item)
             }
+        }
+    }
+
+    /**
+     * The origin of a queue an external controller (Android Auto) started: the album or playlist when
+     * it played one such node, otherwise null (single tracks, resume, mixed selections).
+     * [resolved] supplies the album name when the request item carried no title.
+     */
+    fun queueSourceFor(requested: List<MediaItem>, resolved: List<MediaItem>): QueueSource? {
+        val item = requested.singleOrNull() ?: return null
+        val id = item.mediaId
+        val title = item.mediaMetadata.title?.toString()
+        return when {
+            id.startsWith(ALBUM_PREFIX) -> QueueSource(
+                QueueSourceType.ALBUM,
+                id.removePrefix(ALBUM_PREFIX),
+                title ?: resolved.firstOrNull()?.mediaMetadata?.albumTitle?.toString().orEmpty(),
+            )
+            id.startsWith(PLAYLIST_PREFIX) ->
+                QueueSource(QueueSourceType.PLAYLIST, id.removePrefix(PLAYLIST_PREFIX), title.orEmpty())
+            else -> null
         }
     }
 

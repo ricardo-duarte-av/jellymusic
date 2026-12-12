@@ -3,6 +3,7 @@ package pt.aguiarvieira.jellymusic.ui.components
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -32,6 +33,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -68,6 +70,9 @@ fun TrackRow(
     var menuOpen by remember { mutableStateOf(false) }
     val hasMenu = onDownload != null || onRemoveLocal != null || onToggleFavorite != null
     val canRemove = downloadStatus?.isComplete == true || downloadStatus?.isActive == true
+    // The playing track, wherever it's listed, shows equaliser bars in its leading slot.
+    val nowPlaying = LocalNowPlaying.current
+    val playing = nowPlaying.trackId == track.id
 
     Box {
       // The card wraps the row's *entire* content — artwork, title, artist, the codec/sample-rate/
@@ -96,19 +101,40 @@ fun TrackRow(
             supportingContent = trackSupporting(track, downloadStatus, contentColor),
             leadingContent = {
                 if (showArtwork) {
-                    ArtworkImage(
-                        url = track.artworkUrl,
-                        contentDescription = null,
-                        modifier = Modifier.size(48.dp),
-                    )
+                    Box(contentAlignment = Alignment.Center) {
+                        ArtworkImage(
+                            url = track.artworkUrl,
+                            contentDescription = null,
+                            modifier = Modifier.size(48.dp),
+                        )
+                        if (playing) {
+                            // Dimmed cover with the bars on top, so they read on any artwork.
+                            Box(
+                                modifier = Modifier
+                                    .matchParentSize()
+                                    .clip(MaterialTheme.shapes.medium)
+                                    .background(Color.Black.copy(alpha = 0.45f)),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                NowPlayingBars(playing = nowPlaying.isPlaying, size = 20.dp, color = Color.White)
+                            }
+                        }
+                    }
                 } else {
                     Box(Modifier.width(28.dp), contentAlignment = Alignment.Center) {
-                        Text(
-                            text = track.trackNumber?.toString() ?: "•",
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = contentColor?.copy(alpha = SECONDARY_TEXT_ALPHA)
-                                ?: MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
+                        if (playing) {
+                            NowPlayingBars(
+                                playing = nowPlaying.isPlaying,
+                                color = contentColor ?: MaterialTheme.colorScheme.primary,
+                            )
+                        } else {
+                            Text(
+                                text = track.trackNumber?.toString() ?: "•",
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = contentColor?.copy(alpha = SECONDARY_TEXT_ALPHA)
+                                    ?: MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
                     }
                 }
             },
@@ -127,7 +153,15 @@ fun TrackRow(
                     }
                 }
             },
-        ) { Text(track.name, maxLines = 1, overflow = TextOverflow.Ellipsis) }
+        ) {
+            Text(
+                text = track.name,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                // Untinted rows (search, folders, downloads) also lift the playing title to primary.
+                color = if (playing && contentColor == null) MaterialTheme.colorScheme.primary else Color.Unspecified,
+            )
+        }
         TrackDownloadBar(
             status = downloadStatus,
             modifier = Modifier.padding(horizontal = 16.dp).padding(bottom = 6.dp),

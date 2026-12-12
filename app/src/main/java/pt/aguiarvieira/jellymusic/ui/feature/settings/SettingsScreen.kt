@@ -660,6 +660,6 @@ private val ReplayGainMode.description: String
         ReplayGainMode.TRACK -> "Every track is levelled on its own, so everything plays equally loud."
         ReplayGainMode.ALBUM -> "Each album is levelled as a whole, keeping its quiet and loud tracks " +
             "as mixed. Tracks without an album gain fall back to their own."
-        ReplayGainMode.AUTO -> "Album levelling while you play an album in order; track levelling " +
-            "for shuffle and mixed playlists."
+        ReplayGainMode.AUTO -> "Album levelling while you play an album (in order or shuffled); " +
+            "track levelling for shuffled mixes and mixed playlists."
     }

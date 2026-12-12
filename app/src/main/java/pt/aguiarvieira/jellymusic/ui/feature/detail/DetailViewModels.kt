@@ -105,6 +105,7 @@ class PlaylistDetailViewModel @Inject constructor(
 ) : ViewModel() {
     private val args = savedStateHandle.toRoute<Routes.PlaylistDetail>()
     val title: String = args.playlistName
+    val playlistId: String = args.playlistId
 
     /** Whether the server can favourite playlists at all. */
     val canFavorite: Boolean = musicRepository.capabilities.value.playlistFavorites
@@ -160,6 +161,7 @@ class ArtistDetailViewModel @Inject constructor(
 ) : ViewModel() {
     private val args = savedStateHandle.toRoute<Routes.ArtistDetail>()
     val title: String = args.artistName
+    val artistId: String = args.artistId
 
     private val _albums = MutableStateFlow<ContentState<List<Album>>>(ContentState.Loading)
     val albums = _albums.asStateFlow()

@@ -53,6 +53,7 @@ import pt.aguiarvieira.jellymusic.data.listenbrainz.ListenBrainzScrobbler
 import pt.aguiarvieira.jellymusic.data.settings.QueueStore
 import pt.aguiarvieira.jellymusic.data.settings.SettingsStore
 import pt.aguiarvieira.jellymusic.domain.model.PersistedQueue
+import pt.aguiarvieira.jellymusic.domain.model.QueueSourceType
 import pt.aguiarvieira.jellymusic.domain.model.QueueTrack
 import pt.aguiarvieira.jellymusic.domain.model.ReplayGainMode
 import pt.aguiarvieira.jellymusic.domain.model.toTrack
@@ -291,6 +292,13 @@ class PlaybackService : MediaLibraryService() {
         override fun onShuffleModeEnabledChanged(shuffleModeEnabled: Boolean) {
             gainProcessor.shuffleEnabled = shuffleModeEnabled
         }
+
+        // A queue started from an album plays on album gain in Auto mode, even shuffled.
+        override fun onPlaylistMetadataChanged(mediaMetadata: androidx.media3.common.MediaMetadata) {
+            val source = QueueSourceMetadata.fromMetadata(mediaMetadata)
+            gainProcessor.queueAlbumId = source?.takeIf { it.type == QueueSourceType.ALBUM }?.id
+            gainProcessor.refresh()
+        }
     }
 
     /**
@@ -452,6 +460,10 @@ class PlaybackService : MediaLibraryService() {
         override fun onIsPlayingChanged(isPlaying: Boolean) {
             if (!isPlaying) persistQueue(syncRemote = true)
         }
+
+        // The queue's origin is saved with it, so a restored queue still knows what it was playing.
+        override fun onPlaylistMetadataChanged(mediaMetadata: androidx.media3.common.MediaMetadata) =
+            persistQueue()
     }
 
     private var lastPersistedCount = -1
@@ -514,6 +526,7 @@ class PlaybackService : MediaLibraryService() {
             index = player.currentMediaItemIndex.coerceAtLeast(0),
             positionMs = player.currentPosition.coerceAtLeast(0L),
             savedAtMs = System.currentTimeMillis(),
+            source = QueueSourceMetadata.fromMetadata(player.playlistMetadata),
         )
     }
 
@@ -691,10 +704,12 @@ class PlaybackService : MediaLibraryService() {
         val resumePlayback = old.playWhenReady
         val shuffle = old.shuffleModeEnabled
         val repeat = old.repeatMode
+        val playlistMetadata = old.playlistMetadata
 
         val fresh = buildPlayer(floatOutput)
         fresh.shuffleModeEnabled = shuffle
         fresh.repeatMode = repeat
+        fresh.playlistMetadata = playlistMetadata
         if (items.isNotEmpty()) {
             fresh.setMediaItems(items, index, position)
             fresh.playWhenReady = resumePlayback
@@ -859,6 +874,9 @@ class PlaybackService : MediaLibraryService() {
         val settings = streamCache.currentStreamSettings()
         val source = if (isForPlayback) saved.items else listOf(saved.items[index])
         val items = source.map { mediaItemTree.trackMediaItem(it.toTrack(), settings) }
+        // The player keeps its playlist metadata across setMediaItems, so restore the queue's origin
+        // here; the session then loads these items into the same player.
+        if (isForPlayback) player.playlistMetadata = QueueSourceMetadata.toMetadata(saved.source)
         return MediaSession.MediaItemsWithStartPosition(
             items,
             if (isForPlayback) index else 0,
@@ -1004,11 +1022,16 @@ class PlaybackService : MediaLibraryService() {
                 return@future resumeItems(isForPlayback = true)
             }
             ensureSession()
-            MediaSession.MediaItemsWithStartPosition(
-                mediaItemTree.resolveForPlayback(mediaItems),
-                startIndex,
-                startPositionMs,
-            )
+            val resolved = mediaItemTree.resolveForPlayback(mediaItems)
+            // The app sets the queue's origin itself (QueueSourceMetadata) before replacing the queue;
+            // any other controller (Android Auto) starting a queue gets one derived from what it
+            // played, so a stale origin from the phone doesn't linger on the car's queue.
+            if (controller.packageName != packageName) {
+                player.playlistMetadata = QueueSourceMetadata.toMetadata(
+                    mediaItemTree.queueSourceFor(mediaItems, resolved),
+                )
+            }
+            MediaSession.MediaItemsWithStartPosition(resolved, startIndex, startPositionMs)
         }
 
         /**

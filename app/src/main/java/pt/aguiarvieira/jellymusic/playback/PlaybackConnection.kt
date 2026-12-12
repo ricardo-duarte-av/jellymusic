@@ -23,6 +23,7 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import pt.aguiarvieira.jellymusic.data.settings.QueueStore
+import pt.aguiarvieira.jellymusic.domain.model.QueueSource
 import pt.aguiarvieira.jellymusic.domain.model.StreamSettings
 import pt.aguiarvieira.jellymusic.domain.model.Track
 import pt.aguiarvieira.jellymusic.domain.model.toTrack
@@ -57,6 +58,8 @@ data class PlaybackUiState(
     val isLocal: Boolean = false,
     /** The current track's Jellyfin ReplayGain value in dB, or null when unscanned. */
     val normalizationGainDb: Float? = null,
+    /** Where the queue was started from (album, playlist, artist mix, folder); null when mixed. */
+    val source: QueueSource? = null,
 )
 
 /**
@@ -160,11 +163,19 @@ class PlaybackConnection @Inject constructor(
      * Plays [tracks] from [startIndex] in their natural order. Deliberately leaves shuffle and repeat
      * alone: they are user settings, so starting a new album/playlist must not silently turn shuffle
      * off (with shuffle on, playback still starts on the tapped track and shuffles the rest).
+     *
+     * [source] records what the queue was started from; null for queues with no single origin.
      */
-    fun playTracks(tracks: List<Track>, startIndex: Int, startPositionMs: Long = 0L) {
+    fun playTracks(
+        tracks: List<Track>,
+        startIndex: Int,
+        startPositionMs: Long = 0L,
+        source: QueueSource? = null,
+    ) {
         val c = controller ?: return
         val items = tracks.map { mediaItemTree.trackMediaItem(it, streamCache.currentStreamSettings()) }
         if (items.isEmpty()) return
+        c.playlistMetadata = QueueSourceMetadata.toMetadata(source)
         c.setMediaItems(items, startIndex.coerceIn(0, items.lastIndex), startPositionMs.coerceAtLeast(0L))
         c.prepare()
         c.play()
@@ -178,10 +189,11 @@ class PlaybackConnection @Inject constructor(
      * This is the one entry point allowed to turn shuffle on without a tap on the shuffle control:
      * the user asked for it by pressing Shuffle. Repeat is still left untouched.
      */
-    fun playTracksShuffled(tracks: List<Track>) {
+    fun playTracksShuffled(tracks: List<Track>, source: QueueSource? = null) {
         val c = controller ?: return
         val items = tracks.map { mediaItemTree.trackMediaItem(it, streamCache.currentStreamSettings()) }
         if (items.isEmpty()) return
+        c.playlistMetadata = QueueSourceMetadata.toMetadata(source)
         c.shuffleModeEnabled = true
         c.setMediaItems(items, items.indices.random(), 0L)
         c.prepare()
@@ -202,6 +214,7 @@ class PlaybackConnection @Inject constructor(
         val c = controller ?: return
         c.stop()
         c.clearMediaItems()
+        c.playlistMetadata = QueueSourceMetadata.toMetadata(null)
         lastQueueCount = -1
         lastQueueCurrent = -1
         scope.launch { queueStore.clear() }
@@ -278,6 +291,7 @@ class PlaybackConnection @Inject constructor(
             appliedStreamSettings = StreamSettingsExtras.settingsFrom(c.currentMediaItem?.mediaMetadata?.extras),
             isLocal = StreamSettingsExtras.isLocal(c.currentMediaItem?.mediaMetadata?.extras),
             normalizationGainDb = StreamSettingsExtras.gainDbFrom(c.currentMediaItem?.mediaMetadata?.extras),
+            source = if (c.currentMediaItem != null) QueueSourceMetadata.fromMetadata(c.playlistMetadata) else null,
         )
         updateProgress(c)
 
@@ -317,6 +331,7 @@ class PlaybackConnection @Inject constructor(
             mediaItemTree.awaitDownloadsLoaded()
             if (c.mediaItemCount > 0) return@launch
             val items = saved.items.map { mediaItemTree.trackMediaItem(it.toTrack(), streamCache.currentStreamSettings()) }
+            c.playlistMetadata = QueueSourceMetadata.toMetadata(saved.source)
             c.setMediaItems(items, saved.index.coerceIn(0, items.lastIndex), saved.positionMs.coerceAtLeast(0L))
             c.prepare()
             // Leave paused; the user presses play to resume.

@@ -1,5 +1,7 @@
 package pt.aguiarvieira.jellymusic.ui.feature.player
 
+import pt.aguiarvieira.jellymusic.domain.model.QueueSource
+import pt.aguiarvieira.jellymusic.domain.model.QueueSourceType
 import androidx.activity.compose.PredictiveBackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
@@ -103,6 +105,7 @@ fun FullPlayerScreen(
     onOpenSettings: () -> Unit,
     onNavigateToAlbum: (albumId: String, albumName: String, artworkUrl: String?) -> Unit,
     onNavigateToArtist: (artistId: String, artistName: String) -> Unit,
+    onNavigateToSource: (QueueSource) -> Unit,
     viewModel: PlaybackViewModel = hiltViewModel(),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
@@ -150,7 +153,7 @@ fun FullPlayerScreen(
     Scaffold(
         topBar = {
             TopAppBar(
-                title = {},
+                title = { state.source?.let { PlayingFrom(it, onClick = { onNavigateToSource(it) }) } },
                 navigationIcon = {
                     IconButton(onClick = onCollapse) {
                         Icon(Icons.Filled.KeyboardArrowDown, contentDescription = "Collapse")
@@ -302,6 +305,40 @@ fun FullPlayerScreen(
  * Measured as one region so the cover can be capped against its height. [headerFraction] runs the
  * morph from "cover above centred metadata" to "corner thumbnail beside it"; see [NowPlayingHeader].
  */
+/**
+ * "Playing from album · <name>" in the top bar: where the queue was started, tappable to go back to it.
+ */
+@Composable
+private fun PlayingFrom(source: QueueSource, onClick: () -> Unit) {
+    val kind = when (source.type) {
+        QueueSourceType.ALBUM -> "album"
+        QueueSourceType.PLAYLIST -> "playlist"
+        QueueSourceType.ARTIST -> "artist mix"
+        QueueSourceType.FOLDER -> "folder"
+    }
+    Column(
+        modifier = Modifier
+            .clip(RoundedCornerShape(8.dp))
+            .clickable(onClick = onClick)
+            .padding(horizontal = 8.dp, vertical = 2.dp),
+    ) {
+        Text(
+            text = "Playing from $kind".uppercase(),
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            maxLines = 1,
+        )
+        if (source.name.isNotBlank()) {
+            Text(
+                text = source.name,
+                style = MaterialTheme.typography.titleSmall,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+    }
+}
+
 /**
  * Previous/next transport button. Tapping has no visible state change of its own, so the icon
  * snaps to the theme's primary colour (album-derived when dynamic album theming is on) and fades

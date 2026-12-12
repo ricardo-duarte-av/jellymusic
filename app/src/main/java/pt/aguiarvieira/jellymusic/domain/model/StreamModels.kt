@@ -38,8 +38,9 @@ enum class ReplayGainMode {
     ALBUM,
 
     /**
-     * Album gain while an album is played in order (shuffle off, and a neighbouring track in the queue
-     * is from the same album); track gain for shuffle and mixed playlists.
+     * Album gain while an album is played: the queue was started from that album (shuffled or not), or
+     * shuffle is off and a neighbouring track in the queue is from the same album. Track gain for
+     * shuffled mixes and mixed playlists.
      */
     AUTO,
 }

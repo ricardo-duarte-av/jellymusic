@@ -15,6 +15,7 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.mapLatest
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import pt.aguiarvieira.jellymusic.domain.model.QueueSource
 import pt.aguiarvieira.jellymusic.domain.model.Lyrics
 import pt.aguiarvieira.jellymusic.domain.model.StreamSettings
 import pt.aguiarvieira.jellymusic.domain.model.Track
@@ -159,8 +160,10 @@ class PlaybackViewModel @Inject constructor(
             }
             .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), LyricsState.Loading)
 
-    fun play(tracks: List<Track>, startIndex: Int) = connection.playTracks(tracks, startIndex)
-    fun playShuffled(tracks: List<Track>) = connection.playTracksShuffled(tracks)
+    fun play(tracks: List<Track>, startIndex: Int, source: QueueSource? = null) =
+        connection.playTracks(tracks, startIndex, source = source)
+    fun playShuffled(tracks: List<Track>, source: QueueSource? = null) =
+        connection.playTracksShuffled(tracks, source)
     fun togglePlayPause() = connection.togglePlayPause()
     fun stop() = connection.stop()
     fun next() = connection.next()

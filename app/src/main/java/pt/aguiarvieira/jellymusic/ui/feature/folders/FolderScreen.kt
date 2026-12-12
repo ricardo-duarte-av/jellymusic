@@ -11,9 +11,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Shuffle
-import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalButton
@@ -25,6 +23,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
@@ -39,9 +38,12 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import pt.aguiarvieira.jellymusic.domain.model.FolderContents
+import pt.aguiarvieira.jellymusic.domain.model.QueueSource
+import pt.aguiarvieira.jellymusic.domain.model.QueueSourceType
 import pt.aguiarvieira.jellymusic.domain.repository.MusicRepository
 import pt.aguiarvieira.jellymusic.ui.common.ContentState
 import pt.aguiarvieira.jellymusic.ui.common.toContentState
+import pt.aguiarvieira.jellymusic.ui.components.SourcePlayButton
 import pt.aguiarvieira.jellymusic.ui.components.TrackRow
 import pt.aguiarvieira.jellymusic.ui.components.bottomInset
 import pt.aguiarvieira.jellymusic.ui.components.withoutBottom
@@ -57,6 +59,7 @@ class FolderViewModel @Inject constructor(
 ) : ViewModel() {
     private val args = savedStateHandle.toRoute<Routes.FolderDetail>()
     val title: String = args.folderName
+    val folderId: String = args.folderId
 
     private val _contents = MutableStateFlow<ContentState<FolderContents>>(ContentState.Loading)
     val contents = _contents.asStateFlow()
@@ -77,6 +80,9 @@ fun FolderScreen(
     playbackViewModel: PlaybackViewModel = hiltViewModel(),
 ) {
     val contents by viewModel.contents.collectAsStateWithLifecycle()
+    val folderSource = remember(viewModel) {
+        QueueSource(QueueSourceType.FOLDER, viewModel.folderId, viewModel.title)
+    }
     Scaffold(
         topBar = {
             TopAppBar(
@@ -105,11 +111,13 @@ fun FolderScreen(
                                 modifier = Modifier.fillMaxWidth().padding(16.dp),
                                 horizontalArrangement = Arrangement.spacedBy(12.dp),
                             ) {
-                                Button(onClick = { playbackViewModel.play(folder.tracks, 0) }) {
-                                    Icon(Icons.Filled.PlayArrow, contentDescription = null, Modifier.size(18.dp))
-                                    Text("Play", modifier = Modifier.padding(start = 8.dp))
-                                }
-                                FilledTonalButton(onClick = { playbackViewModel.playShuffled(folder.tracks) }) {
+                                SourcePlayButton(
+                                    type = QueueSourceType.FOLDER,
+                                    id = folderSource.id,
+                                    onPlay = { playbackViewModel.play(folder.tracks, 0, folderSource) },
+                                    onTogglePlayback = playbackViewModel::togglePlayPause,
+                                )
+                                FilledTonalButton(onClick = { playbackViewModel.playShuffled(folder.tracks, folderSource) }) {
                                     Icon(Icons.Filled.Shuffle, contentDescription = null, Modifier.size(18.dp))
                                     Text("Shuffle", modifier = Modifier.padding(start = 8.dp))
                                 }
@@ -120,7 +128,7 @@ fun FolderScreen(
                     itemsIndexed(folder.tracks, key = { _, track -> "track-${track.id}" }) { index, track ->
                         TrackRow(
                             track = track,
-                            onClick = { playbackViewModel.play(folder.tracks, index) },
+                            onClick = { playbackViewModel.play(folder.tracks, index, folderSource) },
                             showArtwork = true,
                         )
                     }

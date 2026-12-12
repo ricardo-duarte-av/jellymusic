@@ -18,7 +18,15 @@ val CHANGELOG: List<ChangelogVersion> = listOf(
     ChangelogVersion(
         version = null,
         date = null,
-        changes = emptyList(),
+        changes = listOf(
+            "See what's playing at a glance: the album, playlist, artist or folder you started playback " +
+                "from shows a playing badge in the lists, and the playing song shows animated bars " +
+                "wherever it's listed.",
+            "On the album, playlist or folder that's playing, the Play button becomes Pause / Resume " +
+                "instead of starting over (the artist mix button too).",
+            "The full player shows where playback started (\"Playing from album …\"); tap it to go there.",
+            "ReplayGain Auto now uses album levelling for a shuffled album too.",
+        ),
     ),
     ChangelogVersion(
         version = "0.1.102",

@@ -53,6 +53,14 @@ class GainAudioProcessor(
     @Volatile
     var shuffleEnabled = false
 
+    /**
+     * The album the queue was started from (see [QueueSourceMetadata]), or null. In
+     * [ReplayGainMode.AUTO] its tracks take album gain regardless of shuffle: a shuffled album is still
+     * one album, so its relative levels should hold. Call [refresh] after changing it.
+     */
+    @Volatile
+    var queueAlbumId: String? = null
+
     /** The track whose samples are currently being processed — not necessarily the audible one yet. */
     private data class Stream(
         val mediaId: String,
@@ -110,7 +118,9 @@ class GainAudioProcessor(
             mode == ReplayGainMode.OFF -> AppliedGain(GainSource.OFF, null, preamp)
             s == null -> AppliedGain(GainSource.NONE, null, preamp)
             else -> {
-                val useAlbum = mode == ReplayGainMode.ALBUM || (mode == ReplayGainMode.AUTO && s.inAlbumRun)
+                val fromAlbumQueue = s.albumId != null && s.albumId == queueAlbumId
+                val useAlbum = mode == ReplayGainMode.ALBUM ||
+                    (mode == ReplayGainMode.AUTO && (s.inAlbumRun || fromAlbumQueue))
                 val albumDb = if (useAlbum) s.albumId?.let(albumGainDb) else null
                 // An album without a gain (or not fetched yet) falls back to the track's own gain.
                 when {

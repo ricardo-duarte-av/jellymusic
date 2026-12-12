@@ -6,11 +6,21 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
+import pt.aguiarvieira.jellymusic.domain.model.QueueSource
+import pt.aguiarvieira.jellymusic.domain.model.QueueSourceType
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import pt.aguiarvieira.jellymusic.ui.components.LocalNavAnimatedVisibilityScope
+import pt.aguiarvieira.jellymusic.ui.components.LocalNowPlaying
+import pt.aguiarvieira.jellymusic.ui.components.NowPlaying
 import pt.aguiarvieira.jellymusic.ui.components.LocalSharedTransitionScope
 import pt.aguiarvieira.jellymusic.ui.feature.browse.BrowseShell
 import pt.aguiarvieira.jellymusic.ui.feature.detail.AlbumDetailScreen
@@ -21,6 +31,7 @@ import pt.aguiarvieira.jellymusic.ui.feature.downloads.DownloadsScreen
 import pt.aguiarvieira.jellymusic.ui.feature.onboarding.ConnectServerScreen
 import pt.aguiarvieira.jellymusic.ui.feature.onboarding.LoginScreen
 import pt.aguiarvieira.jellymusic.ui.feature.player.FullPlayerScreen
+import pt.aguiarvieira.jellymusic.ui.feature.player.PlaybackViewModel
 import pt.aguiarvieira.jellymusic.ui.feature.search.SearchScreen
 import pt.aguiarvieira.jellymusic.ui.feature.settings.AboutScreen
 import pt.aguiarvieira.jellymusic.ui.feature.settings.ChangelogScreen
@@ -31,11 +42,23 @@ import pt.aguiarvieira.jellymusic.ui.feature.settings.SettingsScreen
 fun AppNavHost(
     startAtHome: Boolean,
     navController: NavHostController = rememberNavController(),
+    playbackViewModel: PlaybackViewModel = hiltViewModel(),
 ) {
+    // What's playing and where it came from, for every card/row that marks itself as now playing.
+    // Narrowed to those three fields so position ticks and metadata churn don't touch the readers.
+    val nowPlaying by remember(playbackViewModel) {
+        playbackViewModel.state
+            .map { NowPlaying(it.source, it.trackId, it.isPlaying) }
+            .distinctUntilChanged()
+    }.collectAsStateWithLifecycle(initialValue = NowPlaying())
+
     // One SharedTransitionLayout around the whole graph; each destination provides its own
     // AnimatedContentScope below, letting the album cover morph between grid and viewer.
     SharedTransitionLayout {
-        CompositionLocalProvider(LocalSharedTransitionScope provides this) {
+        CompositionLocalProvider(
+            LocalSharedTransitionScope provides this,
+            LocalNowPlaying provides nowPlaying,
+        ) {
     NavHost(
         navController = navController,
         startDestination = if (startAtHome) Routes.Home else Routes.ConnectServer,
@@ -148,6 +171,7 @@ fun AppNavHost(
                     onOpenSettings = { navController.navigateSingleTop(Routes.Settings) },
                     onNavigateToAlbum = { id, name, art -> navController.navigateSingleTop(Routes.AlbumDetail(id, name, art)) },
                     onNavigateToArtist = { id, name -> navController.navigateSingleTop(Routes.ArtistDetail(id, name)) },
+                    onNavigateToSource = { navController.navigateSingleTop(it.route()) },
                 )
             }
         }
@@ -182,6 +206,14 @@ fun AppNavHost(
     }
         }
     }
+}
+
+/** The detail screen of the item a queue was started from. */
+private fun QueueSource.route(): Any = when (type) {
+    QueueSourceType.ALBUM -> Routes.AlbumDetail(id, name)
+    QueueSourceType.PLAYLIST -> Routes.PlaylistDetail(id, name)
+    QueueSourceType.ARTIST -> Routes.ArtistDetail(id, name)
+    QueueSourceType.FOLDER -> Routes.FolderDetail(id, name)
 }
 
 /**

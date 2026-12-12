@@ -27,7 +27,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import pt.aguiarvieira.jellymusic.domain.model.ArtistInfo
+import pt.aguiarvieira.jellymusic.domain.model.QueueSourceType
 import pt.aguiarvieira.jellymusic.ui.components.ArtistCard
+import pt.aguiarvieira.jellymusic.ui.components.LocalNowPlaying
+import pt.aguiarvieira.jellymusic.ui.components.NowPlayingBars
 
 private const val BIO_COLLAPSED_LINES = 4
 
@@ -38,21 +41,37 @@ private const val BIO_COLLAPSED_LINES = 4
 @Composable
 internal fun ArtistHeader(
     info: ArtistInfo?,
+    artistId: String,
     mixLoading: Boolean,
     onPlayMix: () -> Unit,
+    onTogglePlayback: () -> Unit,
     onArtistClick: (String, String) -> Unit,
 ) {
     Column(
         modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 8.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        FilledTonalButton(onClick = onPlayMix, enabled = !mixLoading) {
-            if (mixLoading) {
-                CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
-            } else {
-                Icon(Icons.Filled.AutoAwesome, contentDescription = null, modifier = Modifier.size(18.dp))
+        // While this artist's mix is the queue, the button pauses/resumes it instead of fetching a
+        // fresh one.
+        val nowPlaying = LocalNowPlaying.current
+        val mixActive = nowPlaying.isFrom(QueueSourceType.ARTIST, artistId)
+        FilledTonalButton(onClick = if (mixActive) onTogglePlayback else onPlayMix, enabled = !mixLoading) {
+            when {
+                mixLoading ->
+                    CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
+                mixActive ->
+                    NowPlayingBars(playing = nowPlaying.isPlaying, size = 18.dp)
+                else ->
+                    Icon(Icons.Filled.AutoAwesome, contentDescription = null, modifier = Modifier.size(18.dp))
             }
-            Text("Artist mix", modifier = Modifier.padding(start = 8.dp))
+            Text(
+                text = when {
+                    !mixActive -> "Artist mix"
+                    nowPlaying.isPlaying -> "Pause mix"
+                    else -> "Resume mix"
+                },
+                modifier = Modifier.padding(start = 8.dp),
+            )
         }
 
         info?.biography?.let { bio ->
