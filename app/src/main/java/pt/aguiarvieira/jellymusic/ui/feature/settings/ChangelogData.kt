@@ -18,6 +18,11 @@ val CHANGELOG: List<ChangelogVersion> = listOf(
     ChangelogVersion(
         version = null,
         date = null,
+        changes = emptyList(),
+    ),
+    ChangelogVersion(
+        version = "0.1.103",
+        date = "12/12/2026",
         changes = listOf(
             "See what's playing at a glance: the album, playlist, artist or folder you started playback " +
                 "from shows a playing badge in the lists, and the playing song shows animated bars " +
