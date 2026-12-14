@@ -59,6 +59,12 @@ private const val GAIN_LOOKUP_CONCURRENCY = 4
 private const val MIX_SIZE = 50
 private const val MAX_YEAR = 9999
 
+/**
+ * Song ids per playlist request. Edits are GETs with one query parameter per song, so a whole
+ * artist's catalogue in one URL would overrun server/proxy URL limits (often 8 KB).
+ */
+private const val PLAYLIST_EDIT_CHUNK = 100
+
 /** Album sorts `getAlbumList2` can express (the rest are hidden in the UI for Subsonic servers). */
 private val SUBSONIC_ALBUM_SORTS = listOf(
     AlbumSort.NAME,
@@ -111,6 +117,7 @@ class SubsonicMusicRepository @Inject constructor(
         reversibleSorts = setOf(AlbumSort.DATE_RELEASED),
         sortLabels = mapOf(AlbumSort.COMMUNITY_RATING to "Rating"),
         playlistFavorites = false,
+        playlistEditing = true,
         ratings = true,
         queueSync = true,
         folders = true,
@@ -294,6 +301,48 @@ class SubsonicMusicRepository @Inject constructor(
     override suspend fun getPlaylistTracks(playlistId: String): Result<List<Track>> = query {
         client.get("getPlaylist", "playlist", PlaylistDto.serializer(), listOf("id" to playlistId))
             ?.entry.orEmpty().map(mapper::track)
+    }
+
+    override suspend fun createPlaylist(name: String, trackIds: List<String>): Result<Playlist> = query {
+        val chunks = trackIds.chunked(PLAYLIST_EDIT_CHUNK)
+        val response = client.call(
+            "createPlaylist",
+            listOf("name" to name) + chunks.firstOrNull().orEmpty().map { "songId" to it },
+        )
+        // Servers on API 1.14+ answer with the new playlist; older ones answer with nothing, so
+        // look it up: the newest playlist of that name is the one just made.
+        val created = client.http.decode(response, "playlist", PlaylistDto.serializer())
+            ?: playlists().lastOrNull { it.name == name }
+            ?: error("The server didn't return the new playlist")
+        chunks.drop(1).forEach { chunk ->
+            client.call("updatePlaylist", listOf("playlistId" to created.id) + chunk.map { "songIdToAdd" to it })
+        }
+        mapper.playlist(created).copy(trackCount = trackIds.size)
+    }
+
+    override suspend fun renamePlaylist(playlistId: String, name: String): Result<Unit> = query {
+        client.call("updatePlaylist", listOf("playlistId" to playlistId, "name" to name))
+        Unit
+    }
+
+    override suspend fun deletePlaylist(playlistId: String): Result<Unit> = query {
+        client.call("deletePlaylist", listOf("id" to playlistId))
+        Unit
+    }
+
+    override suspend fun addToPlaylist(playlistId: String, trackIds: List<String>): Result<Unit> = query {
+        trackIds.chunked(PLAYLIST_EDIT_CHUNK).forEach { chunk ->
+            client.call("updatePlaylist", listOf("playlistId" to playlistId) + chunk.map { "songIdToAdd" to it })
+        }
+    }
+
+    override suspend fun removeFromPlaylist(playlistId: String, indexes: List<Int>): Result<Unit> = query {
+        // One request, so every index still refers to the playlist as it was before the removal.
+        client.call(
+            "updatePlaylist",
+            listOf("playlistId" to playlistId) + indexes.distinct().map { "songIndexToRemove" to it },
+        )
+        Unit
     }
 
     // ---- Favourites & ratings ----

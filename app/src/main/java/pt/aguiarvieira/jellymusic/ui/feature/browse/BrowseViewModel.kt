@@ -16,6 +16,7 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import pt.aguiarvieira.jellymusic.data.download.FavoriteDownloadSyncManager
 import pt.aguiarvieira.jellymusic.data.settings.SettingsStore
+import pt.aguiarvieira.jellymusic.domain.playlist.PlaylistEditor
 import pt.aguiarvieira.jellymusic.domain.model.Album
 import pt.aguiarvieira.jellymusic.domain.model.AlbumSort
 import pt.aguiarvieira.jellymusic.domain.model.Artist
@@ -57,6 +58,7 @@ class BrowseViewModel @Inject constructor(
     private val libraryRepository: LibraryRepository,
     private val settingsStore: SettingsStore,
     private val favoriteSyncManager: FavoriteDownloadSyncManager,
+    private val playlistEditor: PlaylistEditor,
 ) : ViewModel() {
 
     private val _state = MutableStateFlow(BrowseUiState())
@@ -88,6 +90,12 @@ class BrowseViewModel @Inject constructor(
             }
             albumQuery.value = AlbumQuery(selected.id, sort, descending)
             loadLibraries()
+        }
+        // A playlist created, renamed, deleted or filled anywhere: reload the tab if it's been shown.
+        viewModelScope.launch {
+            playlistEditor.changes.collect {
+                if (_state.value.playlists is ContentState.Data) reloadPlaylists()
+            }
         }
         // App start: reconcile downloaded favourites with the server (no-ops when the setting is off).
         favoriteSyncManager.requestSync()
@@ -215,6 +223,13 @@ class BrowseViewModel @Inject constructor(
             val artists = musicRepository.getArtists(libraryId, favoritesOnly).toContentState()
             _state.update { it.copy(artists = artists, refreshing = false) }
         }
+    }
+
+    /** Quietly re-fetches Playlists after an edit, keeping the list on screen if it fails. */
+    private suspend fun reloadPlaylists() {
+        val s = _state.value
+        musicRepository.getPlaylists(s.selectedLibrary.id, s.favoritesOnly && canFavoritePlaylists)
+            .onSuccess { playlists -> _state.update { it.copy(playlists = ContentState.Data(playlists)) } }
     }
 
     /** Force a re-fetch of Playlists from the server (pull-to-refresh). See [refreshArtists]. */

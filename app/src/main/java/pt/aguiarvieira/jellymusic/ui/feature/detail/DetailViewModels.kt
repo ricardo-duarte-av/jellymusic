@@ -5,6 +5,8 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import androidx.navigation.toRoute
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -17,6 +19,7 @@ import pt.aguiarvieira.jellymusic.domain.model.ArtistInfo
 import pt.aguiarvieira.jellymusic.domain.model.BackendCapabilities
 import pt.aguiarvieira.jellymusic.domain.model.ItemKind
 import pt.aguiarvieira.jellymusic.domain.model.Track
+import pt.aguiarvieira.jellymusic.domain.playlist.PlaylistEditor
 import pt.aguiarvieira.jellymusic.domain.repository.MusicRepository
 import pt.aguiarvieira.jellymusic.ui.common.ContentState
 import pt.aguiarvieira.jellymusic.ui.common.toContentState
@@ -101,6 +104,7 @@ class PlaylistDetailViewModel @Inject constructor(
     private val musicRepository: MusicRepository,
     private val favoriteSyncManager: FavoriteDownloadSyncManager,
     private val imageCache: ImageCacheManager,
+    private val playlistEditor: PlaylistEditor,
     savedStateHandle: SavedStateHandle,
 ) : ViewModel() {
     private val args = savedStateHandle.toRoute<Routes.PlaylistDetail>()
@@ -109,6 +113,11 @@ class PlaylistDetailViewModel @Inject constructor(
 
     /** Whether the server can favourite playlists at all. */
     val canFavorite: Boolean = musicRepository.capabilities.value.playlistFavorites
+
+    /** Whether songs can be removed from this playlist (servers that can edit playlists). */
+    val canEdit: Boolean = musicRepository.capabilities.value.playlistEditing
+
+    private val removals = Mutex()
 
     private val _tracks = MutableStateFlow<ContentState<List<Track>>>(ContentState.Loading)
     val tracks = _tracks.asStateFlow()
@@ -126,6 +135,28 @@ class PlaylistDetailViewModel @Inject constructor(
         if (canFavorite) {
             viewModelScope.launch {
                 musicRepository.getFavorite(args.playlistId, ItemKind.PLAYLIST).onSuccess { _isFavorite.value = it }
+            }
+        }
+        // Songs added from elsewhere (the add sheet) or removed here: show the server's new order.
+        viewModelScope.launch {
+            playlistEditor.changes.collect {
+                musicRepository.getPlaylistTracks(args.playlistId).onSuccess { _tracks.value = ContentState.Data(it) }
+            }
+        }
+    }
+
+    /**
+     * Removes the song at [index]. It leaves the list at once; a failure puts it back. The reload
+     * that follows the edit then brings in the server's order.
+     */
+    fun removeAt(index: Int) {
+        val before = _tracks.value as? ContentState.Data ?: return
+        if (index !in before.value.indices) return
+        _tracks.value = ContentState.Data(before.value.filterIndexed { i, _ -> i != index })
+        viewModelScope.launch {
+            // One edit at a time, so each index matches the server's list when it lands.
+            removals.withLock {
+                playlistEditor.removeAt(args.playlistId, index).onFailure { _tracks.value = before }
             }
         }
     }

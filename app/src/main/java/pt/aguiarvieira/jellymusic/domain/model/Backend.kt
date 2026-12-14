@@ -16,6 +16,8 @@ data class BackendCapabilities(
     /** Sorts whose order can be reversed (the asc/desc toggle). */
     val reversibleSorts: Set<AlbumSort> = AlbumSort.entries.toSet(),
     val playlistFavorites: Boolean = true,
+    /** Create, rename and delete playlists, and add or remove their songs. */
+    val playlistEditing: Boolean = false,
     val ratings: Boolean = false,
     val queueSync: Boolean = false,
     val folders: Boolean = false,

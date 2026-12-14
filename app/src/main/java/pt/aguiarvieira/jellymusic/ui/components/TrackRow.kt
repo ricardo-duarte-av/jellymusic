@@ -12,6 +12,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.PlaylistAdd
+import androidx.compose.material.icons.filled.PlaylistRemove
 import androidx.compose.material.icons.filled.Album
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Person
@@ -42,6 +44,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import pt.aguiarvieira.jellymusic.domain.model.Track
 import pt.aguiarvieira.jellymusic.domain.model.TrackDownloadStatus
+import pt.aguiarvieira.jellymusic.domain.playlist.PlaylistAddTarget
+import pt.aguiarvieira.jellymusic.ui.feature.playlists.LocalAddToPlaylist
 import pt.aguiarvieira.jellymusic.ui.feature.downloads.TrackDownloadBar
 import pt.aguiarvieira.jellymusic.ui.feature.downloads.TrackDownloadIndicator
 
@@ -73,9 +77,14 @@ fun TrackRow(
     onGoToAlbum: ((Track) -> Unit)? = null,
     /** Long-press "Go to artist"; shown only when set and the track knows its artist. */
     onGoToArtist: ((Track) -> Unit)? = null,
+    /** Long-press "Remove from playlist"; set only on a playlist's own page. */
+    onRemoveFromPlaylist: (() -> Unit)? = null,
 ) {
     var menuOpen by remember { mutableStateOf(false) }
-    val hasMenu = trackHasMenu(track, onToggleFavorite, onDownload, onRemoveLocal, onGoToAlbum, onGoToArtist)
+    val hasMenu = trackHasMenu(
+        track, onToggleFavorite, onDownload, onRemoveLocal, onGoToAlbum, onGoToArtist,
+        extraActions = LocalAddToPlaylist.current != null || onRemoveFromPlaylist != null,
+    )
     // The playing track, wherever it's listed, shows equaliser bars in its leading slot.
     val nowPlaying = LocalNowPlaying.current
     val playing = nowPlaying.trackId == track.id
@@ -184,6 +193,7 @@ fun TrackRow(
             onRemoveLocal = onRemoveLocal,
             onGoToAlbum = onGoToAlbum,
             onGoToArtist = onGoToArtist,
+            onRemoveFromPlaylist = onRemoveFromPlaylist,
         )
     }
 }
@@ -196,12 +206,14 @@ internal fun trackHasMenu(
     onRemoveLocal: (() -> Unit)?,
     onGoToAlbum: ((Track) -> Unit)?,
     onGoToArtist: ((Track) -> Unit)?,
-): Boolean = onDownload != null || onRemoveLocal != null || onToggleFavorite != null ||
+    /** Entries that don't depend on the track itself (add to / remove from playlist). */
+    extraActions: Boolean = false,
+): Boolean = extraActions || onDownload != null || onRemoveLocal != null || onToggleFavorite != null ||
     (onGoToAlbum != null && track.albumId != null) || (onGoToArtist != null && track.artistId != null)
 
 /**
  * A track's long-press menu, shared by list rows and album track cards: go to album / artist (each
- * only when navigable), favourite, download, remove local.
+ * only when navigable), favourite, add to / remove from playlist, download, remove local.
  */
 @Composable
 internal fun TrackMenu(
@@ -214,8 +226,10 @@ internal fun TrackMenu(
     onRemoveLocal: (() -> Unit)?,
     onGoToAlbum: ((Track) -> Unit)?,
     onGoToArtist: ((Track) -> Unit)?,
+    onRemoveFromPlaylist: (() -> Unit)? = null,
 ) {
     val canRemove = downloadStatus?.isComplete == true || downloadStatus?.isActive == true
+    val addToPlaylist = LocalAddToPlaylist.current
     DropdownMenu(expanded = expanded, onDismissRequest = onDismiss) {
         if (onGoToAlbum != null && track.albumId != null) {
             TrackMenuItem("Go to album", Icons.Filled.Album, onDismiss) { onGoToAlbum(track) }
@@ -230,6 +244,14 @@ internal fun TrackMenu(
                 onDismiss = onDismiss,
                 action = it,
             )
+        }
+        addToPlaylist?.let { open ->
+            TrackMenuItem("Add to playlist", Icons.AutoMirrored.Filled.PlaylistAdd, onDismiss) {
+                open(PlaylistAddTarget.of(track))
+            }
+        }
+        onRemoveFromPlaylist?.let {
+            TrackMenuItem("Remove from playlist", Icons.Filled.PlaylistRemove, onDismiss, it)
         }
         onDownload?.let { TrackMenuItem("Download", Icons.Filled.Save, onDismiss, it) }
         if (canRemove) {

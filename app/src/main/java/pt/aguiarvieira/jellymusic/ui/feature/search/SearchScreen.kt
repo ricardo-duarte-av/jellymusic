@@ -62,7 +62,10 @@ import pt.aguiarvieira.jellymusic.domain.model.AlbumDownloadStatus
 import pt.aguiarvieira.jellymusic.domain.model.Playlist
 import pt.aguiarvieira.jellymusic.domain.model.SearchResults
 import pt.aguiarvieira.jellymusic.domain.model.TrackDownloadStatus
+import pt.aguiarvieira.jellymusic.domain.playlist.PlaylistAddTarget
+import pt.aguiarvieira.jellymusic.ui.components.AddToPlaylistMenuItem
 import pt.aguiarvieira.jellymusic.ui.components.ArtworkImage
+import pt.aguiarvieira.jellymusic.ui.feature.playlists.LocalAddToPlaylist
 import pt.aguiarvieira.jellymusic.ui.components.SearchResultsSkeleton
 import pt.aguiarvieira.jellymusic.ui.components.TrackRow
 import pt.aguiarvieira.jellymusic.ui.components.bottomInset
@@ -286,6 +289,7 @@ private fun ResultsContent(
                         artworkUrl = artist.artworkUrl,
                         fallback = Icons.Filled.Person,
                         onClick = { onArtistClick(artist.id, artist.name) },
+                        playlistTarget = PlaylistAddTarget.Artist(artist.id, artist.name, artist.artworkUrl),
                     )
                 }
             }
@@ -304,6 +308,7 @@ private fun ResultsContent(
                         onDownload = { onDownloadAlbum(album) },
                         onRemoveLocal = { onRemoveAlbum(album.id) },
                         onSubtitleClick = album.artistId?.let { id -> { onArtistClick(id, album.artist.orEmpty()) } },
+                        playlistTarget = PlaylistAddTarget.Album(album.id, album.name, album.artworkUrl),
                     )
                 }
             }
@@ -364,9 +369,12 @@ private fun ResultRow(
     onRemoveLocal: (() -> Unit)? = null,
     /** Album rows: the subtitle is the album artist, tappable (and in the menu) to open them. */
     onSubtitleClick: (() -> Unit)? = null,
+    /** What "Add to playlist" adds (albums and artists); null leaves the entry out. */
+    playlistTarget: PlaylistAddTarget? = null,
 ) {
     var menuOpen by remember { mutableStateOf(false) }
-    val hasMenu = onDownload != null || onRemoveLocal != null || onSubtitleClick != null
+    val addToPlaylist = LocalAddToPlaylist.current?.takeIf { playlistTarget != null }
+    val hasMenu = onDownload != null || onRemoveLocal != null || onSubtitleClick != null || addToPlaylist != null
     val canRemove = downloadStatus?.isComplete == true || downloadStatus?.inProgress == true
 
     Box(modifier) {
@@ -414,6 +422,12 @@ private fun ResultRow(
                         goToArtist()
                     },
                 )
+            }
+            if (addToPlaylist != null && playlistTarget != null) {
+                AddToPlaylistMenuItem {
+                    menuOpen = false
+                    addToPlaylist(playlistTarget)
+                }
             }
             onDownload?.let { download ->
                 DropdownMenuItem(

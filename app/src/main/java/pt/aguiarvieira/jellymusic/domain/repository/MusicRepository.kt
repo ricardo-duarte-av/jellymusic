@@ -108,6 +108,22 @@ interface MusicRepository {
     /** One folder's subfolders and tracks. */
     suspend fun getFolder(folderId: String): Result<FolderContents> = unsupported()
 
+    /**
+     * Creates a playlist named [name] holding [trackIds] (may be empty) and returns it. Check
+     * [BackendCapabilities.playlistEditing] first, like the other playlist edits below.
+     */
+    suspend fun createPlaylist(name: String, trackIds: List<String>): Result<Playlist> = unsupported()
+
+    suspend fun renamePlaylist(playlistId: String, name: String): Result<Unit> = unsupported()
+
+    suspend fun deletePlaylist(playlistId: String): Result<Unit> = unsupported()
+
+    /** Appends [trackIds] to the end of the playlist, in order. */
+    suspend fun addToPlaylist(playlistId: String, trackIds: List<String>): Result<Unit> = unsupported()
+
+    /** Removes the songs at [indexes] (0-based positions in the playlist, so duplicates are addressable). */
+    suspend fun removeFromPlaylist(playlistId: String, indexes: List<Int>): Result<Unit> = unsupported()
+
     /** The queue saved on the server (by any client), or null when there is none. */
     suspend fun getRemoteQueue(): Result<RemoteQueue?> = Result.success(null)
 

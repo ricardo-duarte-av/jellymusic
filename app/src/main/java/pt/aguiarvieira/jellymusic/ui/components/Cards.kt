@@ -15,6 +15,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Save
+import androidx.compose.material.icons.automirrored.filled.PlaylistAdd
 import androidx.compose.material.icons.automirrored.filled.QueueMusic
 import androidx.compose.material3.Card
 import androidx.compose.material3.DropdownMenu
@@ -39,6 +40,8 @@ import pt.aguiarvieira.jellymusic.domain.model.AlbumDownloadStatus
 import pt.aguiarvieira.jellymusic.domain.model.Artist
 import pt.aguiarvieira.jellymusic.domain.model.Playlist
 import pt.aguiarvieira.jellymusic.domain.model.QueueSourceType
+import pt.aguiarvieira.jellymusic.domain.playlist.PlaylistAddTarget
+import pt.aguiarvieira.jellymusic.ui.feature.playlists.LocalAddToPlaylist
 import pt.aguiarvieira.jellymusic.ui.feature.downloads.AlbumArtDownloadBadge
 import pt.aguiarvieira.jellymusic.ui.feature.downloads.AlbumDownloadBar
 
@@ -55,7 +58,8 @@ fun AlbumCard(
     onArtistClick: (() -> Unit)? = null,
 ) {
     var menuOpen by remember { mutableStateOf(false) }
-    val hasMenu = onDownload != null || onRemoveLocal != null || onArtistClick != null
+    val addToPlaylist = LocalAddToPlaylist.current
+    val hasMenu = onDownload != null || onRemoveLocal != null || onArtistClick != null || addToPlaylist != null
     val canRemove = downloadStatus?.isComplete == true || downloadStatus?.inProgress == true
 
     Box {
@@ -141,6 +145,12 @@ fun AlbumCard(
                     },
                 )
             }
+            addToPlaylist?.let { open ->
+                AddToPlaylistMenuItem {
+                    menuOpen = false
+                    open(PlaylistAddTarget.Album(album.id, album.name, album.artworkUrl))
+                }
+            }
             onDownload?.let { download ->
                 DropdownMenuItem(
                     text = { Text("Download") },
@@ -167,45 +177,72 @@ fun AlbumCard(
     }
 }
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun ArtistCard(artist: Artist, onClick: () -> Unit, modifier: Modifier = Modifier) {
-    Column(
-        modifier = modifier
-            .testTag("artistCard")
-            .clickable(onClick = onClick)
-            .padding(6.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-    ) {
-        Box {
-            ArtworkImage(
-                url = artist.artworkUrl,
-                contentDescription = artist.name,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .aspectRatio(1f),
-                shape = CircleShape,
-                fallbackIcon = Icons.Filled.Person,
-            )
-            FavoriteArtworkMarker(
-                favorite = artist.isFavorite,
-                modifier = Modifier.align(Alignment.BottomEnd),
-            )
-            // Marks the artist whose mix is playing.
-            SourceNowPlayingBadge(
-                type = QueueSourceType.ARTIST,
-                id = artist.id,
-                modifier = Modifier.align(Alignment.BottomStart),
+    var menuOpen by remember { mutableStateOf(false) }
+    val addToPlaylist = LocalAddToPlaylist.current
+    // The menu anchors to the card, so the caller's modifier sizes this outer box.
+    Box(modifier) {
+        Column(
+            modifier = Modifier
+                .testTag("artistCard")
+                .combinedClickable(
+                    onClick = onClick,
+                    onLongClick = addToPlaylist?.let { { menuOpen = true } },
+                )
+                .padding(6.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            Box {
+                ArtworkImage(
+                    url = artist.artworkUrl,
+                    contentDescription = artist.name,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .aspectRatio(1f),
+                    shape = CircleShape,
+                    fallbackIcon = Icons.Filled.Person,
+                )
+                FavoriteArtworkMarker(
+                    favorite = artist.isFavorite,
+                    modifier = Modifier.align(Alignment.BottomEnd),
+                )
+                // Marks the artist whose mix is playing.
+                SourceNowPlayingBadge(
+                    type = QueueSourceType.ARTIST,
+                    id = artist.id,
+                    modifier = Modifier.align(Alignment.BottomStart),
+                )
+            }
+            Spacer(Modifier.height(8.dp))
+            Text(
+                text = artist.name,
+                style = MaterialTheme.typography.titleSmall,
+                textAlign = TextAlign.Center,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
             )
         }
-        Spacer(Modifier.height(8.dp))
-        Text(
-            text = artist.name,
-            style = MaterialTheme.typography.titleSmall,
-            textAlign = TextAlign.Center,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-        )
+        DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
+            addToPlaylist?.let { open ->
+                AddToPlaylistMenuItem {
+                    menuOpen = false
+                    open(PlaylistAddTarget.Artist(artist.id, artist.name, artist.artworkUrl))
+                }
+            }
+        }
     }
+}
+
+/** The long-press "Add to playlist" entry shared by cards and search rows. */
+@Composable
+fun AddToPlaylistMenuItem(onClick: () -> Unit) {
+    DropdownMenuItem(
+        text = { Text("Add to playlist") },
+        leadingIcon = { Icon(Icons.AutoMirrored.Filled.PlaylistAdd, contentDescription = null) },
+        onClick = onClick,
+    )
 }
 
 @OptIn(ExperimentalFoundationApi::class)

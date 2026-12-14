@@ -32,6 +32,7 @@ import androidx.compose.material.icons.filled.Album
 import androidx.compose.material.icons.filled.Folder
 import androidx.compose.material.icons.filled.ArrowDropDown
 import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.EditNote
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.outlined.FavoriteBorder
 import androidx.compose.material.icons.filled.Person
@@ -117,6 +118,7 @@ fun BrowseShell(
     onExpandPlayer: () -> Unit,
     onOpenSettings: () -> Unit,
     onOpenSearch: () -> Unit,
+    onManagePlaylists: () -> Unit,
     viewModel: BrowseViewModel = hiltViewModel(),
     downloadsViewModel: DownloadsViewModel = hiltViewModel(),
 ) {
@@ -210,6 +212,18 @@ fun BrowseShell(
                                     FavoritesFilterIcon(
                                         selected = state.favoritesOnly,
                                         onClick = viewModel::toggleFavoritesOnly,
+                                    )
+                                }
+                                // Shortcut to create/rename/delete, beside the tab's other controls.
+                                if (selectedTab == BrowseTab.PLAYLISTS && capabilities.playlistEditing) {
+                                    Icon(
+                                        imageVector = Icons.Filled.EditNote,
+                                        contentDescription = "Manage playlists",
+                                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        modifier = Modifier
+                                            .clickable(onClick = onManagePlaylists)
+                                            .padding(4.dp)
+                                            .size(24.dp),
                                     )
                                 }
                                 Spacer(Modifier.weight(1f))

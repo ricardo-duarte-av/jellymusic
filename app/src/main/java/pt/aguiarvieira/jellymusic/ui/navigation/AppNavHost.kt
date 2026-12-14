@@ -32,6 +32,8 @@ import pt.aguiarvieira.jellymusic.ui.feature.onboarding.ConnectServerScreen
 import pt.aguiarvieira.jellymusic.ui.feature.onboarding.LoginScreen
 import pt.aguiarvieira.jellymusic.ui.feature.player.FullPlayerScreen
 import pt.aguiarvieira.jellymusic.ui.feature.player.PlaybackViewModel
+import pt.aguiarvieira.jellymusic.ui.feature.playlists.AddToPlaylistHost
+import pt.aguiarvieira.jellymusic.ui.feature.playlists.ManagePlaylistsScreen
 import pt.aguiarvieira.jellymusic.ui.feature.search.SearchScreen
 import pt.aguiarvieira.jellymusic.ui.feature.settings.AboutScreen
 import pt.aguiarvieira.jellymusic.ui.feature.settings.ChangelogScreen
@@ -59,6 +61,8 @@ fun AppNavHost(
             LocalSharedTransitionScope provides this,
             LocalNowPlaying provides nowPlaying,
         ) {
+    // Long-press "Add to playlist" from anywhere opens one sheet, hosted here above every screen.
+    AddToPlaylistHost {
     NavHost(
         navController = navController,
         startDestination = if (startAtHome) Routes.Home else Routes.ConnectServer,
@@ -108,6 +112,7 @@ fun AppNavHost(
                     onExpandPlayer = { navController.navigateSingleTop(Routes.Player) },
                     onOpenSettings = { navController.navigateSingleTop(Routes.Settings) },
                     onOpenSearch = { navController.navigateSingleTop(Routes.Search) },
+                    onManagePlaylists = { navController.navigateSingleTop(Routes.ManagePlaylists) },
                 )
             }
         }
@@ -208,6 +213,14 @@ fun AppNavHost(
         composable<Routes.About> {
             AboutScreen(onBack = { navController.popBackStack() })
         }
+
+        composable<Routes.ManagePlaylists> {
+            ManagePlaylistsScreen(
+                onBack = { navController.popBackStack() },
+                onPlaylistClick = { id, name -> navController.navigateSingleTop(Routes.PlaylistDetail(id, name)) },
+            )
+        }
+    }
     }
         }
     }

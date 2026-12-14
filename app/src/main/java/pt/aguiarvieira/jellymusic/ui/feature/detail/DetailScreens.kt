@@ -107,6 +107,7 @@ import pt.aguiarvieira.jellymusic.domain.model.QueueSource
 import pt.aguiarvieira.jellymusic.domain.model.QueueSourceType
 import pt.aguiarvieira.jellymusic.ui.feature.player.MiniPlayer
 import pt.aguiarvieira.jellymusic.ui.feature.player.PlaybackViewModel
+import pt.aguiarvieira.jellymusic.ui.feature.playlists.LocalAddToPlaylist
 import pt.aguiarvieira.jellymusic.ui.theme.AlbumTheme
 import pt.aguiarvieira.jellymusic.ui.theme.ArtworkTheme
 import pt.aguiarvieira.jellymusic.ui.theme.rememberArtworkColorScheme
@@ -566,7 +567,10 @@ private fun TrackCard(
     playing: Boolean = false,
 ) {
     var menuOpen by remember { mutableStateOf(false) }
-    val hasMenu = trackHasMenu(track, onToggleFavorite, onDownload, onRemoveLocal, null, onGoToArtist)
+    val hasMenu = trackHasMenu(
+        track, onToggleFavorite, onDownload, onRemoveLocal, null, onGoToArtist,
+        extraActions = LocalAddToPlaylist.current != null,
+    )
 
     // The playing track wears the album's tertiary accent (AlbumTheme derives it from the cover), so
     // it stands out from the neutral tonal ladder the other cards sit on. Animated so it slides into
@@ -749,6 +753,7 @@ fun PlaylistDetailScreen(
         onToggleTrackFavorite = viewModel::toggleTrackFavorite,
         onGoToAlbum = { t -> t.albumId?.let { onAlbumClick(it, t.album.orEmpty(), t.artworkUrl) } },
         onGoToArtist = { t -> t.artistId?.let { onArtistClick(it, t.artist.orEmpty()) } },
+        onRemoveFromPlaylist = if (viewModel.canEdit) viewModel::removeAt else null,
     )
 }
 
@@ -778,6 +783,8 @@ private fun TrackListDetail(
     onToggleTrackFavorite: (Track) -> Unit = {},
     onGoToAlbum: ((Track) -> Unit)? = null,
     onGoToArtist: ((Track) -> Unit)? = null,
+    /** Removes the song at the given position (playlists the server lets you edit). */
+    onRemoveFromPlaylist: ((Int) -> Unit)? = null,
 ) {
     // Same treatment as the album viewer: seed the M3 scheme off the cover shown at the top of this
     // list, so Play/Shuffle and the track cards match the artwork when album colour is enabled.
@@ -852,7 +859,9 @@ private fun TrackListDetail(
                                 }
                             }
                         }
-                        itemsIndexed(tracks, key = { _, t -> t.id }) { index, track ->
+                        // A playlist can hold the same song twice, so its id alone isn't a unique key.
+                        val keys = occurrenceKeys(tracks)
+                        itemsIndexed(tracks, key = { index, _ -> keys[index] }) { index, track ->
                             // A playlist mixes albums, so each row's own cover — not the playlist's
                             // hero art — is the honest seed for that card. secondaryContainer
                             // (rather than surfaceContainer) because TonalSpot's neutrals are too
@@ -862,6 +871,8 @@ private fun TrackListDetail(
                             } else {
                                 null
                             }
+                            // Removed songs slide out and the rest close the gap.
+                            Box(Modifier.animateItem()) {
                             ArtworkTheme(trackScheme) {
                                 // The playing row takes the tertiary accent of its own cover's
                                 // scheme (or the ambient one), like the album screen's playing card.
@@ -887,7 +898,9 @@ private fun TrackListDetail(
                                     onToggleFavorite = { onToggleTrackFavorite(track) },
                                     onGoToAlbum = onGoToAlbum,
                                     onGoToArtist = onGoToArtist,
+                                    onRemoveFromPlaylist = onRemoveFromPlaylist?.let { remove -> { remove(index) } },
                                 )
+                            }
                             }
                         }
                     }
@@ -1044,6 +1057,15 @@ private fun DetailTopBar(
             }
         },
     )
+}
+
+/** "id#n" for the n-th time a song appears, so repeats get distinct keys that survive removals above them. */
+private fun occurrenceKeys(tracks: List<Track>): List<String> {
+    val seen = HashMap<String, Int>()
+    return tracks.map { t ->
+        val n = seen.merge(t.id, 1, Int::plus) ?: 1
+        "${t.id}#$n"
+    }
 }
 
 /** A centred single child, vertically scrollable so an enclosing pull-to-refresh can be dragged. */

@@ -122,6 +122,20 @@ class RoutingMusicRepository @Inject constructor(
 
     override suspend fun getFolder(folderId: String): Result<FolderContents> = current.getFolder(folderId)
 
+    override suspend fun createPlaylist(name: String, trackIds: List<String>): Result<Playlist> =
+        current.createPlaylist(name, trackIds)
+
+    override suspend fun renamePlaylist(playlistId: String, name: String): Result<Unit> =
+        current.renamePlaylist(playlistId, name)
+
+    override suspend fun deletePlaylist(playlistId: String): Result<Unit> = current.deletePlaylist(playlistId)
+
+    override suspend fun addToPlaylist(playlistId: String, trackIds: List<String>): Result<Unit> =
+        current.addToPlaylist(playlistId, trackIds)
+
+    override suspend fun removeFromPlaylist(playlistId: String, indexes: List<Int>): Result<Unit> =
+        current.removeFromPlaylist(playlistId, indexes)
+
     override suspend fun getRemoteQueue(): Result<RemoteQueue?> = current.getRemoteQueue()
 
     override suspend fun saveRemoteQueue(trackIds: List<String>, currentId: String?, positionMs: Long): Result<Unit> =

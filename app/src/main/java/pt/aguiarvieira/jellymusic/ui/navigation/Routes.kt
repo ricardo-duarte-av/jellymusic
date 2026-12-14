@@ -37,6 +37,10 @@ object Routes {
     @Serializable
     data class PlaylistDetail(val playlistId: String, val playlistName: String)
 
+    /** Create, rename and delete playlists (servers that can edit them). */
+    @Serializable
+    object ManagePlaylists
+
     /** A server folder (Subsonic folder browsing). */
     @Serializable
     data class FolderDetail(val folderId: String, val folderName: String)
