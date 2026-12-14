@@ -9,6 +9,7 @@ import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -94,6 +95,9 @@ import pt.aguiarvieira.jellymusic.ui.components.FavoriteToggleButton
 import pt.aguiarvieira.jellymusic.ui.components.RatingButton
 import pt.aguiarvieira.jellymusic.ui.components.TrackListDetailSkeleton
 import pt.aguiarvieira.jellymusic.ui.components.TrackRow
+import pt.aguiarvieira.jellymusic.ui.components.TrackGoToMenuItems
+import pt.aguiarvieira.jellymusic.ui.components.canGoTo
+import androidx.compose.ui.draw.clip
 import pt.aguiarvieira.jellymusic.ui.components.bottomInset
 import pt.aguiarvieira.jellymusic.ui.components.trackMetaLine
 import pt.aguiarvieira.jellymusic.ui.components.withoutBottom
@@ -120,6 +124,7 @@ private const val MIN_ART_FRACTION = 0.25f
 @Composable
 fun AlbumDetailScreen(
     onBack: () -> Unit,
+    onArtistClick: (String, String) -> Unit,
     onExpandPlayer: () -> Unit,
     onOpenSettings: () -> Unit,
     viewModel: AlbumDetailViewModel = hiltViewModel(),
@@ -251,6 +256,7 @@ fun AlbumDetailScreen(
                         onRequestDownload = { pendingDownload = DownloadTarget.TrackItem(it) },
                         onRemoveTrack = downloadsViewModel::removeTrack,
                         onToggleTrackFavorite = viewModel::toggleTrackFavorite,
+                        onArtistClick = onArtistClick,
                     )
                 }
             }
@@ -276,7 +282,9 @@ private fun AlbumTrackList(
     onRequestDownload: (Track) -> Unit,
     onRemoveTrack: (String) -> Unit,
     onToggleTrackFavorite: (Track) -> Unit,
+    onArtistClick: (String, String) -> Unit,
 ) {
+    val goToArtist: (Track) -> Unit = { t -> t.artistId?.let { onArtistClick(it, t.artist.orEmpty()) } }
     val density = LocalDensity.current
     val maxArtPx = with(density) { MAX_ART_HEIGHT.toPx() }
     val minArtPx = maxArtPx * MIN_ART_FRACTION
@@ -336,6 +344,7 @@ private fun AlbumTrackList(
                 title = title,
                 albumId = albumId,
                 artist = tracks.firstOrNull()?.artist,
+                onArtistClick = tracks.firstOrNull()?.takeIf { it.artistId != null }?.let { first -> { goToArtist(first) } },
                 trackCount = tracks.size,
                 onPlay = { onPlay(tracks, 0) },
                 onShuffle = { onShufflePlay(tracks) },
@@ -359,6 +368,7 @@ private fun AlbumTrackList(
                     onRequestDownload = onRequestDownload,
                     onRemoveTrack = onRemoveTrack,
                     onToggleTrackFavorite = onToggleTrackFavorite,
+                    onGoToArtist = goToArtist,
                 )
             }
         } else {
@@ -370,6 +380,7 @@ private fun AlbumTrackList(
                     onDownload = { onRequestDownload(track) },
                     onRemoveLocal = { onRemoveTrack(track.id) },
                     onToggleFavorite = { onToggleTrackFavorite(track) },
+                    onGoToArtist = goToArtist,
                     playing = track.id == playingTrackId,
                 )
             }
@@ -427,6 +438,7 @@ private fun DiscCard(
     onRequestDownload: (Track) -> Unit,
     onRemoveTrack: (String) -> Unit,
     onToggleTrackFavorite: (Track) -> Unit,
+    onGoToArtist: (Track) -> Unit,
 ) {
     // Neutral tonal ladder: surface (page) < surfaceContainerLow (disc) < surfaceContainerHigh
     // (track). The disc reads as a distinct surface beneath its raised track cards.
@@ -453,6 +465,7 @@ private fun DiscCard(
                 onRemoveLocal = { onRemoveTrack(track.id) },
                 onToggleFavorite = { onToggleTrackFavorite(track) },
                 containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                onGoToArtist = onGoToArtist,
                 playing = track.id == playingTrackId,
             )
         }
@@ -465,6 +478,8 @@ private fun AlbumHeader(
     title: String,
     albumId: String,
     artist: String?,
+    /** Opens the artist's page; null when the artist isn't known to the server. */
+    onArtistClick: (() -> Unit)?,
     trackCount: Int,
     onPlay: () -> Unit,
     onShuffle: () -> Unit,
@@ -493,7 +508,11 @@ private fun AlbumHeader(
                 textAlign = TextAlign.Center,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.padding(top = 4.dp),
+                modifier = Modifier
+                    .padding(top = 4.dp)
+                    .clip(MaterialTheme.shapes.small)
+                    .then(if (onArtistClick != null) Modifier.clickable(onClick = onArtistClick) else Modifier)
+                    .padding(horizontal = 8.dp, vertical = 2.dp),
             )
         }
         Spacer(Modifier.height(16.dp))
@@ -543,11 +562,13 @@ private fun TrackCard(
     onDownload: (() -> Unit)? = null,
     onRemoveLocal: (() -> Unit)? = null,
     onToggleFavorite: (() -> Unit)? = null,
+    onGoToArtist: ((Track) -> Unit)? = null,
     containerColor: Color = MaterialTheme.colorScheme.surfaceContainer,
     playing: Boolean = false,
 ) {
     var menuOpen by remember { mutableStateOf(false) }
-    val hasMenu = onDownload != null || onRemoveLocal != null || onToggleFavorite != null
+    val hasMenu = onDownload != null || onRemoveLocal != null || onToggleFavorite != null ||
+        track.canGoTo(onGoToAlbum = null, onGoToArtist = onGoToArtist)
     val canRemove = downloadStatus?.isComplete == true || downloadStatus?.isActive == true
 
     // The playing track wears the album's tertiary accent (AlbumTheme derives it from the cover), so
@@ -652,6 +673,8 @@ private fun TrackCard(
         }
 
         DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
+            // Already on the album, so only the artist (differs per track on compilations).
+            TrackGoToMenuItems(track, onGoToAlbum = null, onGoToArtist = onGoToArtist, onDismiss = { menuOpen = false })
             onToggleFavorite?.let { toggle ->
                 DropdownMenuItem(
                     text = { Text(if (track.isFavorite) "Remove from favourites" else "Add to favourites") },
@@ -701,6 +724,8 @@ private fun formatDuration(ms: Long): String {
 @Composable
 fun PlaylistDetailScreen(
     onBack: () -> Unit,
+    onAlbumClick: (String, String, String?) -> Unit,
+    onArtistClick: (String, String) -> Unit,
     onExpandPlayer: () -> Unit,
     onOpenSettings: () -> Unit,
     viewModel: PlaylistDetailViewModel = hiltViewModel(),
@@ -754,6 +779,8 @@ fun PlaylistDetailScreen(
         favorite = isFavorite.takeIf { viewModel.canFavorite },
         onToggleFavorite = { viewModel.toggleFavorite() },
         onToggleTrackFavorite = viewModel::toggleTrackFavorite,
+        onGoToAlbum = { t -> t.albumId?.let { onAlbumClick(it, t.album.orEmpty(), t.artworkUrl) } },
+        onGoToArtist = { t -> t.artistId?.let { onArtistClick(it, t.artist.orEmpty()) } },
     )
 }
 
@@ -781,6 +808,8 @@ private fun TrackListDetail(
     favorite: Boolean? = null,
     onToggleFavorite: (Boolean) -> Unit = {},
     onToggleTrackFavorite: (Track) -> Unit = {},
+    onGoToAlbum: ((Track) -> Unit)? = null,
+    onGoToArtist: ((Track) -> Unit)? = null,
 ) {
     // Same treatment as the album viewer: seed the M3 scheme off the cover shown at the top of this
     // list, so Play/Shuffle and the track cards match the artwork when album colour is enabled.
@@ -888,6 +917,8 @@ private fun TrackListDetail(
                                     onDownload = { onRequestDownload(track) },
                                     onRemoveLocal = { onRemoveTrack(track.id) },
                                     onToggleFavorite = { onToggleTrackFavorite(track) },
+                                    onGoToAlbum = onGoToAlbum,
+                                    onGoToArtist = onGoToArtist,
                                 )
                             }
                         }

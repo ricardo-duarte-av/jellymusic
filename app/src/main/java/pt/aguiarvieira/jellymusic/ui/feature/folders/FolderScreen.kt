@@ -75,6 +75,8 @@ class FolderViewModel @Inject constructor(
 fun FolderScreen(
     onBack: () -> Unit,
     onOpenFolder: (String, String) -> Unit,
+    onAlbumClick: (String, String, String?) -> Unit,
+    onArtistClick: (String, String) -> Unit,
     onExpandPlayer: () -> Unit,
     viewModel: FolderViewModel = hiltViewModel(),
     playbackViewModel: PlaybackViewModel = hiltViewModel(),
@@ -130,6 +132,8 @@ fun FolderScreen(
                             track = track,
                             onClick = { playbackViewModel.play(folder.tracks, index, folderSource) },
                             showArtwork = true,
+                            onGoToAlbum = { t -> t.albumId?.let { onAlbumClick(it, t.album.orEmpty(), t.artworkUrl) } },
+                            onGoToArtist = { t -> t.artistId?.let { onArtistClick(it, t.artist.orEmpty()) } },
                         )
                     }
                     if (folder.folders.isEmpty() && folder.tracks.isEmpty()) {

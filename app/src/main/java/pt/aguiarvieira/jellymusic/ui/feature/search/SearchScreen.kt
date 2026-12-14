@@ -315,6 +315,8 @@ private fun ResultsContent(
                         downloadStatus = trackStatuses[track.id],
                         onDownload = { onDownloadTrack(track) },
                         onRemoveLocal = { onRemoveTrack(track.id) },
+                        onGoToAlbum = { t -> t.albumId?.let { onAlbumClick(it, t.album.orEmpty(), t.artworkUrl) } },
+                        onGoToArtist = { t -> t.artistId?.let { onArtistClick(it, t.artist.orEmpty()) } },
                     )
                 }
             }

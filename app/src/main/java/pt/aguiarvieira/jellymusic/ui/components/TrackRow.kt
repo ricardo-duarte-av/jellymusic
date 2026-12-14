@@ -12,7 +12,9 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Album
 import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.outlined.FavoriteBorder
 import androidx.compose.material.icons.filled.Save
@@ -66,9 +68,14 @@ fun TrackRow(
     onDownload: (() -> Unit)? = null,
     onRemoveLocal: (() -> Unit)? = null,
     onToggleFavorite: (() -> Unit)? = null,
+    /** Long-press "Go to album"; shown only when set and the track knows its album. */
+    onGoToAlbum: ((Track) -> Unit)? = null,
+    /** Long-press "Go to artist"; shown only when set and the track knows its artist. */
+    onGoToArtist: ((Track) -> Unit)? = null,
 ) {
     var menuOpen by remember { mutableStateOf(false) }
-    val hasMenu = onDownload != null || onRemoveLocal != null || onToggleFavorite != null
+    val hasMenu = onDownload != null || onRemoveLocal != null || onToggleFavorite != null ||
+        track.canGoTo(onGoToAlbum, onGoToArtist)
     val canRemove = downloadStatus?.isComplete == true || downloadStatus?.isActive == true
     // The playing track, wherever it's listed, shows equaliser bars in its leading slot.
     val nowPlaying = LocalNowPlaying.current
@@ -169,6 +176,7 @@ fun TrackRow(
       }
 
         DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
+            TrackGoToMenuItems(track, onGoToAlbum, onGoToArtist, onDismiss = { menuOpen = false })
             onToggleFavorite?.let { toggle ->
                 DropdownMenuItem(
                     text = { Text(if (track.isFavorite) "Remove from favourites" else "Add to favourites") },
@@ -207,6 +215,40 @@ fun TrackRow(
                 }
             }
         }
+    }
+}
+
+/** Whether [TrackGoToMenuItems] would show anything for this track. */
+internal fun Track.canGoTo(onGoToAlbum: ((Track) -> Unit)?, onGoToArtist: ((Track) -> Unit)?): Boolean =
+    (onGoToAlbum != null && albumId != null) || (onGoToArtist != null && artistId != null)
+
+/** "Go to album" / "Go to artist" entries for a track's long-press menu, each only when navigable. */
+@Composable
+internal fun TrackGoToMenuItems(
+    track: Track,
+    onGoToAlbum: ((Track) -> Unit)?,
+    onGoToArtist: ((Track) -> Unit)?,
+    onDismiss: () -> Unit,
+) {
+    if (onGoToAlbum != null && track.albumId != null) {
+        DropdownMenuItem(
+            text = { Text("Go to album") },
+            leadingIcon = { Icon(Icons.Filled.Album, contentDescription = null) },
+            onClick = {
+                onDismiss()
+                onGoToAlbum(track)
+            },
+        )
+    }
+    if (onGoToArtist != null && track.artistId != null) {
+        DropdownMenuItem(
+            text = { Text("Go to artist") },
+            leadingIcon = { Icon(Icons.Filled.Person, contentDescription = null) },
+            onClick = {
+                onDismiss()
+                onGoToArtist(track)
+            },
+        )
     }
 }
 

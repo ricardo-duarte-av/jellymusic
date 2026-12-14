@@ -18,7 +18,11 @@ val CHANGELOG: List<ChangelogVersion> = listOf(
     ChangelogVersion(
         version = null,
         date = null,
-        changes = emptyList(),
+        changes = listOf(
+            "Tap the artist name on an album page to open the artist",
+            "Long-press a song in playlists, search results and folders to jump to its album or artist " +
+                "(and to the artist on album pages)",
+        ),
     ),
     ChangelogVersion(
         version = "0.1.103",
