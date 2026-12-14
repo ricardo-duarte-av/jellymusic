@@ -18,6 +18,11 @@ val CHANGELOG: List<ChangelogVersion> = listOf(
     ChangelogVersion(
         version = null,
         date = null,
+        changes = emptyList(),
+    ),
+    ChangelogVersion(
+        version = "0.1.106",
+        date = "14/12/2026",
         changes = listOf(
             "ReplayGain Auto now always levels artist mixes per track, instead of sometimes switching " +
                 "to album gain when two songs from the same album land next to each other",
