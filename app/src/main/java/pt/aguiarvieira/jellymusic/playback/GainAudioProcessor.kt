@@ -61,6 +61,14 @@ class GainAudioProcessor(
     @Volatile
     var queueAlbumId: String? = null
 
+    /**
+     * True when the queue is an artist mix. Its order is shuffled when the mix is built (the player's
+     * shuffle stays off), so two neighbours from one album are a coincidence, not an album run: in
+     * [ReplayGainMode.AUTO] every mix track takes track gain. Call [refresh] after changing it.
+     */
+    @Volatile
+    var queueIsMix = false
+
     /** The track whose samples are currently being processed — not necessarily the audible one yet. */
     private data class Stream(
         val mediaId: String,
@@ -120,7 +128,7 @@ class GainAudioProcessor(
             else -> {
                 val fromAlbumQueue = s.albumId != null && s.albumId == queueAlbumId
                 val useAlbum = mode == ReplayGainMode.ALBUM ||
-                    (mode == ReplayGainMode.AUTO && (s.inAlbumRun || fromAlbumQueue))
+                    (mode == ReplayGainMode.AUTO && ((s.inAlbumRun && !queueIsMix) || fromAlbumQueue))
                 val albumDb = if (useAlbum) s.albumId?.let(albumGainDb) else null
                 // An album without a gain (or not fetched yet) falls back to the track's own gain.
                 when {
