@@ -18,6 +18,7 @@ data class CachedAlbumEntity(
     val year: Int?,
     val artworkUrl: String?,
     val isFavorite: Boolean = false,
+    val artistId: String? = null,
 )
 
 fun CachedAlbumEntity.toAlbum(): Album = Album(
@@ -27,4 +28,5 @@ fun CachedAlbumEntity.toAlbum(): Album = Album(
     year = year,
     artworkUrl = artworkUrl,
     isFavorite = isFavorite,
+    artistId = artistId,
 )

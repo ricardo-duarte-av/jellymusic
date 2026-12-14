@@ -15,7 +15,7 @@ import androidx.room.TypeConverters
         AlbumGainEntity::class,
         PendingListenEntity::class,
     ],
-    version = 13,
+    version = 14,
     exportSchema = true,
 )
 @TypeConverters(Converters::class)

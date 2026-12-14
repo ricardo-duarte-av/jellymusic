@@ -1,6 +1,7 @@
 package pt.aguiarvieira.jellymusic.ui.feature.search
 
 import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -302,6 +303,7 @@ private fun ResultsContent(
                         downloadStatus = albumStatuses[album.id],
                         onDownload = { onDownloadAlbum(album) },
                         onRemoveLocal = { onRemoveAlbum(album.id) },
+                        onSubtitleClick = album.artistId?.let { id -> { onArtistClick(id, album.artist.orEmpty()) } },
                     )
                 }
             }
@@ -360,9 +362,11 @@ private fun ResultRow(
     downloadStatus: AlbumDownloadStatus? = null,
     onDownload: (() -> Unit)? = null,
     onRemoveLocal: (() -> Unit)? = null,
+    /** Album rows: the subtitle is the album artist, tappable (and in the menu) to open them. */
+    onSubtitleClick: (() -> Unit)? = null,
 ) {
     var menuOpen by remember { mutableStateOf(false) }
-    val hasMenu = onDownload != null || onRemoveLocal != null
+    val hasMenu = onDownload != null || onRemoveLocal != null || onSubtitleClick != null
     val canRemove = downloadStatus?.isComplete == true || downloadStatus?.inProgress == true
 
     Box(modifier) {
@@ -373,7 +377,14 @@ private fun ResultRow(
                     onLongClick = if (hasMenu) ({ menuOpen = true }) else null,
                 ),
                 supportingContent = subtitle?.let {
-                    { Text(it, maxLines = 1, overflow = TextOverflow.Ellipsis) }
+                    {
+                        Text(
+                            it,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = if (onSubtitleClick != null) Modifier.clickable(onClick = onSubtitleClick) else Modifier,
+                        )
+                    }
                 },
                 leadingContent = {
                     ArtworkImage(
@@ -394,6 +405,16 @@ private fun ResultRow(
         }
 
         DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
+            onSubtitleClick?.let { goToArtist ->
+                DropdownMenuItem(
+                    text = { Text("Go to artist") },
+                    leadingIcon = { Icon(Icons.Filled.Person, contentDescription = null) },
+                    onClick = {
+                        menuOpen = false
+                        goToArtist()
+                    },
+                )
+            }
             onDownload?.let { download ->
                 DropdownMenuItem(
                     text = { Text("Download") },

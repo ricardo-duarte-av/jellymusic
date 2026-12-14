@@ -18,6 +18,14 @@ private const val TICKS_PER_MS = 10_000L
 private val BaseItemDto.primaryImageTag: String?
     get() = imageTags?.get(ImageType.PRIMARY)
 
+/**
+ * Id of the artist an album is shown under: the album artist when there is one, else the first
+ * track artist — matching the `albumArtist ?: artists.first()` name used alongside it.
+ */
+internal val BaseItemDto.displayAlbumArtistId: String?
+    get() = (if (albumArtist != null) albumArtists?.firstOrNull() else artistItems?.firstOrNull())
+        ?.id?.toString()
+
 /** Shared Jellyfin DTO → domain mappers, used by both the repository and the album PagingSource. */
 internal fun BaseItemDto.toAlbum(urlBuilder: StreamUrlBuilder) = Album(
     id = id.toString(),
@@ -26,6 +34,7 @@ internal fun BaseItemDto.toAlbum(urlBuilder: StreamUrlBuilder) = Album(
     year = productionYear,
     artworkUrl = urlBuilder.imageUrl(id.toString(), tag = primaryImageTag),
     isFavorite = userData?.isFavorite == true,
+    artistId = displayAlbumArtistId,
 )
 
 internal fun BaseItemDto.toArtist(urlBuilder: StreamUrlBuilder) = Artist(
@@ -52,6 +61,8 @@ internal fun BaseItemDto.toTrack(urlBuilder: StreamUrlBuilder) = Track(
     // Prefer the track's own artist link; fall back to the album artist. Used to navigate from the
     // now-playing screen to the artist detail screen.
     artistId = (artistItems?.firstOrNull() ?: albumArtists?.firstOrNull())?.id?.toString(),
+    albumArtist = albumArtist,
+    albumArtistId = albumArtists?.firstOrNull()?.id?.toString(),
     // Jellyfin exposes the disc number as parentIndexNumber for audio tracks.
     discNumber = parentIndexNumber,
     trackNumber = indexNumber,

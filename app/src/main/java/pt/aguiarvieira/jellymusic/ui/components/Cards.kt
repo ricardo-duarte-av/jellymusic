@@ -51,9 +51,11 @@ fun AlbumCard(
     downloadStatus: AlbumDownloadStatus? = null,
     onDownload: (() -> Unit)? = null,
     onRemoveLocal: (() -> Unit)? = null,
+    /** Opens the album artist's page (tap the artist line, or long-press); null leaves it plain. */
+    onArtistClick: (() -> Unit)? = null,
 ) {
     var menuOpen by remember { mutableStateOf(false) }
-    val hasMenu = onDownload != null || onRemoveLocal != null
+    val hasMenu = onDownload != null || onRemoveLocal != null || onArtistClick != null
     val canRemove = downloadStatus?.isComplete == true || downloadStatus?.inProgress == true
 
     Box {
@@ -112,6 +114,12 @@ fun AlbumCard(
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
+                        // Its own tap target inside the card: the line opens the artist, the rest the album.
+                        modifier = if (onArtistClick != null) {
+                            Modifier.clickable(onClick = onArtistClick).padding(vertical = 2.dp)
+                        } else {
+                            Modifier
+                        },
                     )
                 }
                 // Album-wide download progress while queued/downloading.
@@ -123,6 +131,16 @@ fun AlbumCard(
         }
 
         DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
+            onArtistClick?.let { goToArtist ->
+                DropdownMenuItem(
+                    text = { Text("Go to artist") },
+                    leadingIcon = { Icon(Icons.Filled.Person, contentDescription = null) },
+                    onClick = {
+                        menuOpen = false
+                        goToArtist()
+                    },
+                )
+            }
             onDownload?.let { download ->
                 DropdownMenuItem(
                     text = { Text("Download") },

@@ -290,6 +290,7 @@ fun BrowseShell(
                             columns = columns,
                             onZoom = onZoom,
                             onAlbumClick = onAlbumClick,
+                            onArtistClick = onArtistClick,
                             albumStatuses = albumStatuses,
                             onRequestDownload = { album ->
                                 pendingDownload = DownloadTarget.Album(album.id, album.name, album.artist, album.artworkUrl)
@@ -511,6 +512,7 @@ private fun AlbumsPagingContent(
     columns: Int,
     onZoom: (Int) -> Unit,
     onAlbumClick: (String, String, String?) -> Unit,
+    onArtistClick: (String, String) -> Unit,
     albumStatuses: Map<String, AlbumDownloadStatus>,
     onRequestDownload: (Album) -> Unit,
     onRemoveAlbum: (String) -> Unit,
@@ -537,6 +539,7 @@ private fun AlbumsPagingContent(
                             downloadStatus = albumStatuses[album.id],
                             onDownload = { onRequestDownload(album) },
                             onRemoveLocal = { onRemoveAlbum(album.id) },
+                            onArtistClick = album.artistId?.let { id -> { onArtistClick(id, album.artist.orEmpty()) } },
                         )
                     }
                 }

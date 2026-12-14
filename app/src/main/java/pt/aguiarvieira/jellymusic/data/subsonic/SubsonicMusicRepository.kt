@@ -174,9 +174,14 @@ class SubsonicMusicRepository @Inject constructor(
 
     override suspend fun getAlbumTracks(albumId: String): Result<List<Track>> {
         val remote = query {
-            album(albumId).song.map(mapper::track).sortedWith(
-                compareBy({ it.discNumber ?: 0 }, { it.trackNumber ?: Int.MAX_VALUE }, { it.name }),
-            )
+            val dto = album(albumId)
+            dto.song.map(mapper::track)
+                // Plain Subsonic songs carry no album artist; the album itself does.
+                .map { t ->
+                    if (t.albumArtistId != null || dto.artistId == null) t
+                    else t.copy(albumArtist = dto.displayArtist?.takeIf { it.isNotBlank() } ?: dto.artist, albumArtistId = dto.artistId)
+                }
+                .sortedWith(compareBy({ it.discNumber ?: 0 }, { it.trackNumber ?: Int.MAX_VALUE }, { it.name }))
         }
         remote.getOrNull()?.takeIf { it.isNotEmpty() }?.let { return remote }
         val local = database.downloadDao().completedTracksForAlbum(albumId).map { it.toDomainTrack() }

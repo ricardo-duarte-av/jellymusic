@@ -129,6 +129,13 @@ object DatabaseModule {
         }
     }
 
+    // v14 adds the album artist's id to cached albums, so album cards can link to the artist.
+    private val MIGRATION_13_14 = object : Migration(13, 14) {
+        override fun migrate(db: SupportSQLiteDatabase) {
+            db.execSQL("ALTER TABLE cached_albums ADD COLUMN artistId TEXT")
+        }
+    }
+
     @Provides
     @Singleton
     fun provideDatabase(@ApplicationContext context: Context): JellyMusicDatabase =
@@ -136,6 +143,7 @@ object DatabaseModule {
             .addMigrations(
                 MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8,
                 MIGRATION_8_9, MIGRATION_9_10, MIGRATION_10_11, MIGRATION_11_12, MIGRATION_12_13,
+                MIGRATION_13_14,
             )
             .fallbackToDestructiveMigration(dropAllTables = true)
             .build()

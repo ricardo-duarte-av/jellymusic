@@ -46,6 +46,7 @@ class SubsonicAlbumRemoteMediator(
                     year = album.year,
                     artworkUrl = album.artworkUrl,
                     isFavorite = album.isFavorite,
+                    artistId = album.artistId,
                 )
             }
             database.withTransaction {

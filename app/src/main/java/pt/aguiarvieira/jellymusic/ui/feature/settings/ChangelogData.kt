@@ -19,7 +19,10 @@ val CHANGELOG: List<ChangelogVersion> = listOf(
         version = null,
         date = null,
         changes = listOf(
-            "Tap the artist name on an album page to open the artist",
+            "Tap the artist name on an album page to open the artist; compilations now show the album " +
+                "artist there instead of the first track's artist",
+            "Tap the artist under an album in the album grid or search results (or long-press it) to " +
+                "open that artist",
             "Long-press a song in playlists, search results and folders to jump to its album or artist " +
                 "(and to the artist on album pages)",
         ),

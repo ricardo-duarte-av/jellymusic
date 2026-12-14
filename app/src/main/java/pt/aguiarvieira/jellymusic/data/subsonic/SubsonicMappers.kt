@@ -25,6 +25,8 @@ internal class SubsonicMapper(private val art: (String?) -> String?) {
         artistId = song.artistId
             ?: song.artists.firstOrNull()?.id
             ?: song.albumArtists.firstOrNull()?.id,
+        albumArtist = song.albumArtists.firstOrNull()?.name,
+        albumArtistId = song.albumArtists.firstOrNull()?.id,
         discNumber = song.discNumber,
         trackNumber = song.track,
         durationMs = song.duration?.let { it * MS_PER_SECOND },
@@ -55,6 +57,7 @@ internal class SubsonicMapper(private val art: (String?) -> String?) {
         artworkUrl = art(dto.coverArt),
         isFavorite = dto.starred != null,
         userRating = dto.userRating?.takeIf { it > 0 },
+        artistId = dto.artistId,
     )
 
     fun artist(dto: ArtistDto) = Artist(

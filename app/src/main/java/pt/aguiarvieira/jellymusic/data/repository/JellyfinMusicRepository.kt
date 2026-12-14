@@ -184,6 +184,7 @@ class JellyfinMusicRepository @Inject constructor(
                     year = null,
                     artworkUrl = urlBuilder.imageUrl(albumId, tag = item.albumPrimaryImageTag),
                     isFavorite = false,
+                    artistId = item.displayAlbumArtistId,
                 )
             }
             .toList()

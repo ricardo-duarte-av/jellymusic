@@ -87,6 +87,7 @@ class AlbumRemoteMediator(
                         tag = dto.imageTags?.get(ImageType.PRIMARY),
                     ),
                     isFavorite = dto.userData?.isFavorite == true,
+                    artistId = dto.displayAlbumArtistId,
                 )
             }
 

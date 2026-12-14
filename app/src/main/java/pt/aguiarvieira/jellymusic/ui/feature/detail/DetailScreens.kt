@@ -285,6 +285,11 @@ private fun AlbumTrackList(
     onArtistClick: (String, String) -> Unit,
 ) {
     val goToArtist: (Track) -> Unit = { t -> t.artistId?.let { onArtistClick(it, t.artist.orEmpty()) } }
+    // The album artist when the server names one (so a compilation shows "Various Artists", not
+    // track 1's singer); otherwise the first track's artist, as before.
+    val first = tracks.firstOrNull()
+    val headerArtist = first?.albumArtist ?: first?.artist
+    val headerArtistId = if (first?.albumArtist != null) first.albumArtistId else first?.artistId
     val density = LocalDensity.current
     val maxArtPx = with(density) { MAX_ART_HEIGHT.toPx() }
     val minArtPx = maxArtPx * MIN_ART_FRACTION
@@ -343,8 +348,8 @@ private fun AlbumTrackList(
             AlbumHeader(
                 title = title,
                 albumId = albumId,
-                artist = tracks.firstOrNull()?.artist,
-                onArtistClick = tracks.firstOrNull()?.takeIf { it.artistId != null }?.let { first -> { goToArtist(first) } },
+                artist = headerArtist,
+                onArtistClick = headerArtistId?.let { id -> { onArtistClick(id, headerArtist.orEmpty()) } },
                 trackCount = tracks.size,
                 onPlay = { onPlay(tracks, 0) },
                 onShuffle = { onShufflePlay(tracks) },
@@ -955,6 +960,8 @@ fun ArtistDetailScreen(
         onAlbumClick = onAlbumClick,
         onExpandPlayer = onExpandPlayer,
         onOpenSettings = onOpenSettings,
+        artistId = viewModel.artistId,
+        onArtistClick = onArtistClick,
         favorite = isFavorite,
         onToggleFavorite = { viewModel.toggleFavorite() },
         header = {
@@ -991,6 +998,8 @@ private fun ArtistDetailContent(
     onAlbumClick: (String, String, String?) -> Unit,
     onExpandPlayer: () -> Unit,
     onOpenSettings: () -> Unit,
+    artistId: String,
+    onArtistClick: (String, String) -> Unit,
     favorite: Boolean? = null,
     onToggleFavorite: (Boolean) -> Unit = {},
     header: @Composable () -> Unit = {},
@@ -1033,7 +1042,14 @@ private fun ArtistDetailContent(
                     ) {
                         item(span = { GridItemSpan(maxLineSpan) }) { header() }
                         items(albumsState.value, key = { it.id }) { album ->
-                            AlbumCard(album, onClick = { onAlbumClick(album.id, album.name, album.artworkUrl) })
+                            AlbumCard(
+                                album,
+                                onClick = { onAlbumClick(album.id, album.name, album.artworkUrl) },
+                                // Only when it's someone else (a feature or compilation): this page is already the artist.
+                                onArtistClick = album.artistId?.takeIf { it != artistId }?.let { id ->
+                                    { onArtistClick(id, album.artist.orEmpty()) }
+                                },
+                            )
                         }
                     }
                 }
