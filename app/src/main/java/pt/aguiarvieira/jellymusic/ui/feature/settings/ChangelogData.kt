@@ -18,6 +18,11 @@ val CHANGELOG: List<ChangelogVersion> = listOf(
     ChangelogVersion(
         version = null,
         date = null,
+        changes = emptyList(),
+    ),
+    ChangelogVersion(
+        version = "0.1.104",
+        date = "14/12/2026",
         changes = listOf(
             "Tap the artist name on an album page to open the artist; compilations now show the album " +
                 "artist there instead of the first track's artist",
