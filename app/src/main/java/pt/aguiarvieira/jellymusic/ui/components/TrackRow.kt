@@ -37,6 +37,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import pt.aguiarvieira.jellymusic.domain.model.Track
@@ -74,9 +75,7 @@ fun TrackRow(
     onGoToArtist: ((Track) -> Unit)? = null,
 ) {
     var menuOpen by remember { mutableStateOf(false) }
-    val hasMenu = onDownload != null || onRemoveLocal != null || onToggleFavorite != null ||
-        track.canGoTo(onGoToAlbum, onGoToArtist)
-    val canRemove = downloadStatus?.isComplete == true || downloadStatus?.isActive == true
+    val hasMenu = trackHasMenu(track, onToggleFavorite, onDownload, onRemoveLocal, onGoToAlbum, onGoToArtist)
     // The playing track, wherever it's listed, shows equaliser bars in its leading slot.
     val nowPlaying = LocalNowPlaying.current
     val playing = nowPlaying.trackId == track.id
@@ -175,81 +174,80 @@ fun TrackRow(
         )
       }
 
-        DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
-            TrackGoToMenuItems(track, onGoToAlbum, onGoToArtist, onDismiss = { menuOpen = false })
-            onToggleFavorite?.let { toggle ->
-                DropdownMenuItem(
-                    text = { Text(if (track.isFavorite) "Remove from favourites" else "Add to favourites") },
-                    leadingIcon = {
-                        Icon(
-                            imageVector = if (track.isFavorite) Icons.Filled.Favorite else Icons.Outlined.FavoriteBorder,
-                            contentDescription = null,
-                        )
-                    },
-                    onClick = {
-                        menuOpen = false
-                        toggle()
-                    },
-                )
-            }
-            onDownload?.let { download ->
-                DropdownMenuItem(
-                    text = { Text("Download") },
-                    leadingIcon = { Icon(Icons.Filled.Save, contentDescription = null) },
-                    onClick = {
-                        menuOpen = false
-                        download()
-                    },
-                )
-            }
-            if (canRemove) {
-                onRemoveLocal?.let { remove ->
-                    DropdownMenuItem(
-                        text = { Text("Remove local") },
-                        leadingIcon = { Icon(Icons.Filled.Delete, contentDescription = null) },
-                        onClick = {
-                            menuOpen = false
-                            remove()
-                        },
-                    )
-                }
-            }
+        TrackMenu(
+            expanded = menuOpen,
+            onDismiss = { menuOpen = false },
+            track = track,
+            downloadStatus = downloadStatus,
+            onToggleFavorite = onToggleFavorite,
+            onDownload = onDownload,
+            onRemoveLocal = onRemoveLocal,
+            onGoToAlbum = onGoToAlbum,
+            onGoToArtist = onGoToArtist,
+        )
+    }
+}
+
+/** Whether [TrackMenu] would have any entry for this track. */
+internal fun trackHasMenu(
+    track: Track,
+    onToggleFavorite: (() -> Unit)?,
+    onDownload: (() -> Unit)?,
+    onRemoveLocal: (() -> Unit)?,
+    onGoToAlbum: ((Track) -> Unit)?,
+    onGoToArtist: ((Track) -> Unit)?,
+): Boolean = onDownload != null || onRemoveLocal != null || onToggleFavorite != null ||
+    (onGoToAlbum != null && track.albumId != null) || (onGoToArtist != null && track.artistId != null)
+
+/**
+ * A track's long-press menu, shared by list rows and album track cards: go to album / artist (each
+ * only when navigable), favourite, download, remove local.
+ */
+@Composable
+internal fun TrackMenu(
+    expanded: Boolean,
+    onDismiss: () -> Unit,
+    track: Track,
+    downloadStatus: TrackDownloadStatus?,
+    onToggleFavorite: (() -> Unit)?,
+    onDownload: (() -> Unit)?,
+    onRemoveLocal: (() -> Unit)?,
+    onGoToAlbum: ((Track) -> Unit)?,
+    onGoToArtist: ((Track) -> Unit)?,
+) {
+    val canRemove = downloadStatus?.isComplete == true || downloadStatus?.isActive == true
+    DropdownMenu(expanded = expanded, onDismissRequest = onDismiss) {
+        if (onGoToAlbum != null && track.albumId != null) {
+            TrackMenuItem("Go to album", Icons.Filled.Album, onDismiss) { onGoToAlbum(track) }
+        }
+        if (onGoToArtist != null && track.artistId != null) {
+            TrackMenuItem("Go to artist", Icons.Filled.Person, onDismiss) { onGoToArtist(track) }
+        }
+        onToggleFavorite?.let {
+            TrackMenuItem(
+                text = if (track.isFavorite) "Remove from favourites" else "Add to favourites",
+                icon = if (track.isFavorite) Icons.Filled.Favorite else Icons.Outlined.FavoriteBorder,
+                onDismiss = onDismiss,
+                action = it,
+            )
+        }
+        onDownload?.let { TrackMenuItem("Download", Icons.Filled.Save, onDismiss, it) }
+        if (canRemove) {
+            onRemoveLocal?.let { TrackMenuItem("Remove local", Icons.Filled.Delete, onDismiss, it) }
         }
     }
 }
 
-/** Whether [TrackGoToMenuItems] would show anything for this track. */
-internal fun Track.canGoTo(onGoToAlbum: ((Track) -> Unit)?, onGoToArtist: ((Track) -> Unit)?): Boolean =
-    (onGoToAlbum != null && albumId != null) || (onGoToArtist != null && artistId != null)
-
-/** "Go to album" / "Go to artist" entries for a track's long-press menu, each only when navigable. */
 @Composable
-internal fun TrackGoToMenuItems(
-    track: Track,
-    onGoToAlbum: ((Track) -> Unit)?,
-    onGoToArtist: ((Track) -> Unit)?,
-    onDismiss: () -> Unit,
-) {
-    if (onGoToAlbum != null && track.albumId != null) {
-        DropdownMenuItem(
-            text = { Text("Go to album") },
-            leadingIcon = { Icon(Icons.Filled.Album, contentDescription = null) },
-            onClick = {
-                onDismiss()
-                onGoToAlbum(track)
-            },
-        )
-    }
-    if (onGoToArtist != null && track.artistId != null) {
-        DropdownMenuItem(
-            text = { Text("Go to artist") },
-            leadingIcon = { Icon(Icons.Filled.Person, contentDescription = null) },
-            onClick = {
-                onDismiss()
-                onGoToArtist(track)
-            },
-        )
-    }
+private fun TrackMenuItem(text: String, icon: ImageVector, onDismiss: () -> Unit, action: () -> Unit) {
+    DropdownMenuItem(
+        text = { Text(text) },
+        leadingIcon = { Icon(icon, contentDescription = null) },
+        onClick = {
+            onDismiss()
+            action()
+        },
+    )
 }
 
 /**

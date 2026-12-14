@@ -34,16 +34,10 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.filled.Delete
-import androidx.compose.material.icons.filled.Favorite
-import androidx.compose.material.icons.outlined.FavoriteBorder
-import androidx.compose.material.icons.filled.Save
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Shuffle
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
@@ -95,8 +89,8 @@ import pt.aguiarvieira.jellymusic.ui.components.FavoriteToggleButton
 import pt.aguiarvieira.jellymusic.ui.components.RatingButton
 import pt.aguiarvieira.jellymusic.ui.components.TrackListDetailSkeleton
 import pt.aguiarvieira.jellymusic.ui.components.TrackRow
-import pt.aguiarvieira.jellymusic.ui.components.TrackGoToMenuItems
-import pt.aguiarvieira.jellymusic.ui.components.canGoTo
+import pt.aguiarvieira.jellymusic.ui.components.TrackMenu
+import pt.aguiarvieira.jellymusic.ui.components.trackHasMenu
 import androidx.compose.ui.draw.clip
 import pt.aguiarvieira.jellymusic.ui.components.bottomInset
 import pt.aguiarvieira.jellymusic.ui.components.trackMetaLine
@@ -572,9 +566,7 @@ private fun TrackCard(
     playing: Boolean = false,
 ) {
     var menuOpen by remember { mutableStateOf(false) }
-    val hasMenu = onDownload != null || onRemoveLocal != null || onToggleFavorite != null ||
-        track.canGoTo(onGoToAlbum = null, onGoToArtist = onGoToArtist)
-    val canRemove = downloadStatus?.isComplete == true || downloadStatus?.isActive == true
+    val hasMenu = trackHasMenu(track, onToggleFavorite, onDownload, onRemoveLocal, null, onGoToArtist)
 
     // The playing track wears the album's tertiary accent (AlbumTheme derives it from the cover), so
     // it stands out from the neutral tonal ladder the other cards sit on. Animated so it slides into
@@ -677,47 +669,18 @@ private fun TrackCard(
             }
         }
 
-        DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
+        TrackMenu(
+            expanded = menuOpen,
+            onDismiss = { menuOpen = false },
+            track = track,
+            downloadStatus = downloadStatus,
+            onToggleFavorite = onToggleFavorite,
+            onDownload = onDownload,
+            onRemoveLocal = onRemoveLocal,
             // Already on the album, so only the artist (differs per track on compilations).
-            TrackGoToMenuItems(track, onGoToAlbum = null, onGoToArtist = onGoToArtist, onDismiss = { menuOpen = false })
-            onToggleFavorite?.let { toggle ->
-                DropdownMenuItem(
-                    text = { Text(if (track.isFavorite) "Remove from favourites" else "Add to favourites") },
-                    leadingIcon = {
-                        Icon(
-                            imageVector = if (track.isFavorite) Icons.Filled.Favorite else Icons.Outlined.FavoriteBorder,
-                            contentDescription = null,
-                        )
-                    },
-                    onClick = {
-                        menuOpen = false
-                        toggle()
-                    },
-                )
-            }
-            onDownload?.let { download ->
-                DropdownMenuItem(
-                    text = { Text("Download") },
-                    leadingIcon = { Icon(Icons.Filled.Save, contentDescription = null) },
-                    onClick = {
-                        menuOpen = false
-                        download()
-                    },
-                )
-            }
-            if (canRemove) {
-                onRemoveLocal?.let { remove ->
-                    DropdownMenuItem(
-                        text = { Text("Remove local") },
-                        leadingIcon = { Icon(Icons.Filled.Delete, contentDescription = null) },
-                        onClick = {
-                            menuOpen = false
-                            remove()
-                        },
-                    )
-                }
-            }
-        }
+            onGoToAlbum = null,
+            onGoToArtist = onGoToArtist,
+        )
     }
 }
 

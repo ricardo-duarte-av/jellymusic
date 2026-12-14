@@ -35,12 +35,6 @@ data class Track(
     val album: String?,
     val albumId: String?,
     val artistId: String?,
-    /**
-     * The album's artist (vs. [artist], the track's own), so an album page can name and link the
-     * album artist rather than whoever sings track 1. Null when the server didn't say (e.g. offline).
-     */
-    val albumArtist: String? = null,
-    val albumArtistId: String? = null,
     val discNumber: Int?,
     val trackNumber: Int?,
     val durationMs: Long?,
@@ -57,6 +51,12 @@ data class Track(
     val isFavorite: Boolean = false,
     /** The user's 1–5 star rating, null when unrated (servers with ratings only). */
     val userRating: Int? = null,
+    /**
+     * The album's artist (vs. [artist], the track's own), so an album page can name and link the
+     * album artist rather than whoever sings track 1. Null when the server didn't say (e.g. offline).
+     */
+    val albumArtist: String? = null,
+    val albumArtistId: String? = null,
 )
 
 /** Combined results of a library search, grouped by content type. */
