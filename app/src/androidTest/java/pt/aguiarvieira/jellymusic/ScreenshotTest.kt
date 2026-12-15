@@ -184,14 +184,22 @@ class ScreenshotTest {
             waitForText("Play")
             settle()
         }
+        // While music plays, the wavy seek bar and the playing bars animate forever, so Compose
+        // never goes idle and every waitForIdle/performClick would time out. Take over the frame
+        // clock for the now-playing shot and step it by hand, then pause before handing it back.
+        composeRule.mainClock.autoAdvance = false
         capture("05-now-playing") {
             // Start the album, then expand the mini-player into the full player.
             composeRule.onNodeWithText("Play").performClick()
-            composeRule.waitForIdle()
+            advanceFrames(2_000)
             composeRule.onAllNodesWithTag("miniPlayer").onFirst().performClick()
-            composeRule.waitForIdle()
-            settle()
+            advanceFrames(4_000)
         }
+        runCatching {
+            composeRule.onAllNodesWithContentDescription("Pause").onFirst().performClick()
+            advanceFrames(1_000)
+        }.onFailure { Log.w(TAG, "Couldn't pause after the now-playing shot: ${it.message}") }
+        composeRule.mainClock.autoAdvance = true
         // Return to the browse shell for Settings/Changelog/About: collapse the full player if it
         // expanded, then press Back until the browse top bar shows (Settings present, no Back
         // arrow) — bounded so a wrong turn can't walk out of the app.
@@ -253,6 +261,17 @@ class ScreenshotTest {
     private fun waitForTag(tag: String, timeoutMs: Long = NETWORK_TIMEOUT_MS) {
         composeRule.waitUntil(timeoutMs) {
             composeRule.onAllNodesWithTag(tag).fetchSemanticsNodes().isNotEmpty()
+        }
+    }
+
+    /**
+     * With the clock taken over (autoAdvance = false): let [ms] of real time pass while stepping
+     * the Compose clock along with it, so layout, transitions and artwork crossfades complete.
+     */
+    private fun advanceFrames(ms: Long, stepMs: Long = 250) {
+        repeat((ms / stepMs).toInt()) {
+            Thread.sleep(stepMs)
+            composeRule.mainClock.advanceTimeBy(stepMs)
         }
     }
 
