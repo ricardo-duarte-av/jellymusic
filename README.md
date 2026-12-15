@@ -39,7 +39,6 @@ with a now-playing screen that recolors itself to the album art.
   <img src="screenshots/subsonic_folders.jpg" width="220" alt="Folders tab (Subsonic)" />
   <img src="screenshots/subsonic_artist.jpg" width="220" alt="Artist page with biography (Subsonic)" />
   <img src="screenshots/subsonic_albumview.jpg" width="220" alt="Album with star rating (Subsonic)" />
-  <img src="screenshots/subsonic_playlists.jpg" width="220" alt="Playlists with cover mosaics (Subsonic)" />
 </p>
 
 **Playback**
