@@ -707,6 +707,7 @@ fun PlaylistDetailScreen(
     val tracks by viewModel.tracks.collectAsStateWithLifecycle()
     val isFavorite by viewModel.isFavorite.collectAsStateWithLifecycle()
     val isRefreshing by viewModel.isRefreshing.collectAsStateWithLifecycle()
+    val canEdit by viewModel.canEdit.collectAsStateWithLifecycle()
     val trackStatuses by downloadsViewModel.trackStatuses.collectAsStateWithLifecycle()
     val downloadSettings by downloadsViewModel.downloadSettings.collectAsStateWithLifecycle()
     var pendingDownload by remember { mutableStateOf<DownloadTarget?>(null) }
@@ -753,7 +754,7 @@ fun PlaylistDetailScreen(
         onToggleTrackFavorite = viewModel::toggleTrackFavorite,
         onGoToAlbum = { t -> t.albumId?.let { onAlbumClick(it, t.album.orEmpty(), t.artworkUrl) } },
         onGoToArtist = { t -> t.artistId?.let { onArtistClick(it, t.artist.orEmpty()) } },
-        onRemoveFromPlaylist = if (viewModel.canEdit) viewModel::removeAt else null,
+        onRemoveFromPlaylist = if (canEdit) viewModel::removeAt else null,
     )
 }
 

@@ -69,8 +69,17 @@ class PlaylistEditor @Inject constructor(
         }.awaitAll().flatten()
     }
 
-    suspend fun create(name: String, tracks: List<Track>): Result<Playlist> =
-        musicRepository.createPlaylist(name.trim(), tracks.map { it.id }.distinct()).announce()
+    suspend fun create(name: String, tracks: List<Track>, public: Boolean = false): Result<Playlist> =
+        musicRepository.createPlaylist(name.trim(), tracks.map { it.id }.distinct(), public).announce()
+
+    suspend fun setPublic(playlistId: String, public: Boolean): Result<Unit> =
+        musicRepository.setPlaylistPublic(playlistId, public).announce()
+
+    /** Playlists the user may add songs to (their own; not others' public ones). */
+    suspend fun editablePlaylists(): Result<List<Playlist>> = playlists().map { list -> list.filter { it.canEdit } }
+
+    /** One playlist's details, from the list (Subsonic has no cheaper single lookup that includes the owner). */
+    suspend fun find(playlistId: String): Playlist? = playlists().getOrNull()?.firstOrNull { it.id == playlistId }
 
     suspend fun rename(playlistId: String, name: String): Result<Unit> =
         musicRepository.renamePlaylist(playlistId, name.trim()).announce()

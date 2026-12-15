@@ -18,6 +18,8 @@ data class BackendCapabilities(
     val playlistFavorites: Boolean = true,
     /** Create, rename and delete playlists, and add or remove their songs. */
     val playlistEditing: Boolean = false,
+    /** Playlists can be made public (visible to other users of the server) or private. */
+    val playlistVisibility: Boolean = false,
     val ratings: Boolean = false,
     val queueSync: Boolean = false,
     val folders: Boolean = false,

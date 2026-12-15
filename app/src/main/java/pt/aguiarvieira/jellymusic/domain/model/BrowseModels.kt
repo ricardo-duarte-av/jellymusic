@@ -26,6 +26,12 @@ data class Playlist(
     val trackCount: Int?,
     val artworkUrl: String?,
     val isFavorite: Boolean = false,
+    /** Whether other users on the server can see it; null when the server doesn't say. */
+    val isPublic: Boolean? = null,
+    /** Who made it; null when the server doesn't say. */
+    val owner: String? = null,
+    /** Whether the signed-in user may rename, delete or change its songs (false for others' public ones). */
+    val canEdit: Boolean = true,
 )
 
 data class Track(

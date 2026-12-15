@@ -101,6 +101,8 @@ data class PlaylistDto(
     val songCount: Int? = null,
     val coverArt: String? = null,
     val entry: List<SongDto> = emptyList(),
+    val public: Boolean? = null,
+    val owner: String? = null,
 )
 
 @Serializable

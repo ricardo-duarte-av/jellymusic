@@ -20,6 +20,19 @@ class SubsonicApiTest {
         requireNotNull(javaClass.classLoader?.getResource("subsonic/$name")) { "missing fixture $name" }.readText()
 
     @Test
+    fun `playlists know their visibility and whether they are the user's own`() {
+        val mine = SubsonicMapper(currentUser = { "Alice" }) { it }
+        val own = mine.playlist(PlaylistDto(id = "1", name = "Mine", public = true, owner = "alice"))
+        assertEquals(true, own.isPublic)
+        assertEquals(true, own.canEdit)
+        val theirs = mine.playlist(PlaylistDto(id = "2", name = "Theirs", public = true, owner = "bob"))
+        assertEquals(false, theirs.canEdit)
+        assertEquals("bob", theirs.owner)
+        // Servers that don't report an owner: assume editable and let the server refuse.
+        assertEquals(true, mine.playlist(PlaylistDto(id = "3", name = "Old")).canEdit)
+    }
+
+    @Test
     fun `token is md5 of password plus salt`() {
         // The example from the Subsonic API docs.
         assertEquals("26719a1196d2a940705a59634eb18eab", SubsonicCredentials.md5Hex("sesame" + "c19b2d"))

@@ -105,7 +105,7 @@ class SubsonicMusicRepository @Inject constructor(
 ) : MusicRepository {
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
-    private val mapper = SubsonicMapper(urlBuilder::coverArtUrl)
+    private val mapper = SubsonicMapper(currentUser = { client.session?.userName }, art = urlBuilder::coverArtUrl)
 
     override val capabilities: StateFlow<BackendCapabilities> = client.extensions
         .map { capabilitiesFor(client.session?.flavor) }
@@ -118,6 +118,7 @@ class SubsonicMusicRepository @Inject constructor(
         sortLabels = mapOf(AlbumSort.COMMUNITY_RATING to "Rating"),
         playlistFavorites = false,
         playlistEditing = true,
+        playlistVisibility = true,
         ratings = true,
         queueSync = true,
         folders = true,
@@ -303,7 +304,7 @@ class SubsonicMusicRepository @Inject constructor(
             ?.entry.orEmpty().map(mapper::track)
     }
 
-    override suspend fun createPlaylist(name: String, trackIds: List<String>): Result<Playlist> = query {
+    override suspend fun createPlaylist(name: String, trackIds: List<String>, public: Boolean): Result<Playlist> = query {
         val chunks = trackIds.chunked(PLAYLIST_EDIT_CHUNK)
         val response = client.call(
             "createPlaylist",
@@ -317,7 +318,14 @@ class SubsonicMusicRepository @Inject constructor(
         chunks.drop(1).forEach { chunk ->
             client.call("updatePlaylist", listOf("playlistId" to created.id) + chunk.map { "songIdToAdd" to it })
         }
-        mapper.playlist(created).copy(trackCount = trackIds.size)
+        // createPlaylist has no visibility parameter; new playlists start private.
+        if (public) client.call("updatePlaylist", listOf("playlistId" to created.id, "public" to true))
+        mapper.playlist(created).copy(trackCount = trackIds.size, isPublic = public, canEdit = true)
+    }
+
+    override suspend fun setPlaylistPublic(playlistId: String, public: Boolean): Result<Unit> = query {
+        client.call("updatePlaylist", listOf("playlistId" to playlistId, "public" to public))
+        Unit
     }
 
     override suspend fun renamePlaylist(playlistId: String, name: String): Result<Unit> = query {

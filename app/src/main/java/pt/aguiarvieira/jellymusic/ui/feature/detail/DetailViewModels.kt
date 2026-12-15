@@ -114,8 +114,13 @@ class PlaylistDetailViewModel @Inject constructor(
     /** Whether the server can favourite playlists at all. */
     val canFavorite: Boolean = musicRepository.capabilities.value.playlistFavorites
 
-    /** Whether songs can be removed from this playlist (servers that can edit playlists). */
-    val canEdit: Boolean = musicRepository.capabilities.value.playlistEditing
+    private val _canEdit = MutableStateFlow(false)
+
+    /**
+     * Whether songs can be removed from this playlist: the server edits playlists and this one is
+     * the user's own (not someone else's public playlist). False until that's known.
+     */
+    val canEdit = _canEdit.asStateFlow()
 
     private val removals = Mutex()
 
@@ -136,6 +141,9 @@ class PlaylistDetailViewModel @Inject constructor(
             viewModelScope.launch {
                 musicRepository.getFavorite(args.playlistId, ItemKind.PLAYLIST).onSuccess { _isFavorite.value = it }
             }
+        }
+        if (musicRepository.capabilities.value.playlistEditing) {
+            viewModelScope.launch { _canEdit.value = playlistEditor.find(args.playlistId)?.canEdit == true }
         }
         // Songs added from elsewhere (the add sheet) or removed here: show the server's new order.
         viewModelScope.launch {

@@ -12,7 +12,11 @@ import pt.aguiarvieira.jellymusic.domain.model.TrackAudioInfo
 private const val MS_PER_SECOND = 1000L
 
 /** Subsonic DTO → domain mappers. [art] turns a `coverArt` id into an authenticated URL. */
-internal class SubsonicMapper(private val art: (String?) -> String?) {
+internal class SubsonicMapper(
+    /** The signed-in user's name, to tell their own playlists from others' public ones. */
+    private val currentUser: () -> String? = { null },
+    private val art: (String?) -> String?,
+) {
 
     fun track(song: SongDto) = Track(
         id = song.id,
@@ -73,7 +77,16 @@ internal class SubsonicMapper(private val art: (String?) -> String?) {
         trackCount = dto.songCount,
         artworkUrl = art(dto.coverArt),
         isFavorite = false,
+        isPublic = dto.public,
+        owner = dto.owner,
+        canEdit = isOwnedByCurrentUser(dto.owner),
     )
+
+    /** No owner reported (older servers), or no known user: assume it's editable and let the server say no. */
+    private fun isOwnedByCurrentUser(owner: String?): Boolean {
+        val me = currentUser()
+        return owner == null || me == null || owner.equals(me, ignoreCase = true)
+    }
 
     fun folder(dto: SongDto) = Folder(id = dto.id, name = dto.title.orEmpty(), artworkUrl = art(dto.coverArt))
 

@@ -25,7 +25,11 @@ import androidx.compose.material.icons.automirrored.filled.QueueMusic
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.DriveFileRenameOutline
+import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material.icons.filled.Public
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Switch
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -67,10 +71,13 @@ import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.launch
+import pt.aguiarvieira.jellymusic.domain.model.BackendCapabilities
 import pt.aguiarvieira.jellymusic.domain.model.Playlist
+import pt.aguiarvieira.jellymusic.domain.repository.MusicRepository
 import pt.aguiarvieira.jellymusic.domain.playlist.PlaylistEditor
 import pt.aguiarvieira.jellymusic.ui.common.ContentState
 import pt.aguiarvieira.jellymusic.ui.common.toContentState
@@ -80,7 +87,11 @@ import javax.inject.Inject
 @HiltViewModel
 class ManagePlaylistsViewModel @Inject constructor(
     private val editor: PlaylistEditor,
+    musicRepository: MusicRepository,
 ) : ViewModel() {
+
+    /** Whether to offer the public/private choice. */
+    val capabilities: StateFlow<BackendCapabilities> = musicRepository.capabilities
 
     private val _playlists = MutableStateFlow<ContentState<List<Playlist>>>(ContentState.Loading)
     val playlists = _playlists.asStateFlow()
@@ -114,8 +125,8 @@ class ManagePlaylistsViewModel @Inject constructor(
         }
     }
 
-    fun create(name: String) = viewModelScope.launch {
-        editor.create(name, emptyList()).fold(
+    fun create(name: String, public: Boolean) = viewModelScope.launch {
+        editor.create(name, emptyList(), public).fold(
             onSuccess = { _messages.send("Created “${it.name}”") },
             onFailure = { _messages.send("Couldn't create the playlist: ${it.message}") },
         )
@@ -125,6 +136,25 @@ class ManagePlaylistsViewModel @Inject constructor(
         editor.rename(playlist.id, name).fold(
             onSuccess = { _messages.send("Renamed to “${name.trim()}”") },
             onFailure = { _messages.send("Couldn't rename: ${it.message}") },
+        )
+    }
+
+    fun setPublic(playlist: Playlist, public: Boolean) = viewModelScope.launch {
+        // Flip the badge at once; a failure flips it back.
+        val before = _playlists.value
+        (before as? ContentState.Data)?.let { data ->
+            _playlists.value = ContentState.Data(
+                data.value.map { if (it.id == playlist.id) it.copy(isPublic = public) else it },
+            )
+        }
+        editor.setPublic(playlist.id, public).fold(
+            onSuccess = {
+                _messages.send(if (public) "“${playlist.name}” is now public" else "“${playlist.name}” is now private")
+            },
+            onFailure = {
+                _playlists.value = before
+                _messages.send("Couldn't change who can see it: ${it.message}")
+            },
         )
     }
 
@@ -164,6 +194,7 @@ fun ManagePlaylistsScreen(
 ) {
     val state by viewModel.playlists.collectAsStateWithLifecycle()
     val refreshing by viewModel.refreshing.collectAsStateWithLifecycle()
+    val capabilities by viewModel.capabilities.collectAsStateWithLifecycle()
     val snackbar = remember { SnackbarHostState() }
     var dialog by remember { mutableStateOf<ManageDialog?>(null) }
     val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
@@ -233,6 +264,11 @@ fun ManagePlaylistsScreen(
                                 onClick = { onPlaylistClick(playlist.id, playlist.name) },
                                 onRename = { dialog = ManageDialog.Rename(playlist) },
                                 onDelete = { dialog = ManageDialog.Delete(playlist) },
+                                onSetPublic = if (capabilities.playlistVisibility) {
+                                    { public -> viewModel.setPublic(playlist, public) }
+                                } else {
+                                    null
+                                },
                                 modifier = Modifier.animateItem(),
                             )
                         }
@@ -247,9 +283,10 @@ fun ManagePlaylistsScreen(
             title = "New playlist",
             confirmLabel = "Create",
             supportingText = "Add songs by long-pressing them anywhere in the app",
-            onConfirm = { name ->
+            showPublicSwitch = capabilities.playlistVisibility,
+            onConfirm = { name, public ->
                 dialog = null
-                viewModel.create(name)
+                viewModel.create(name, public)
             },
             onDismiss = { dialog = null },
         )
@@ -259,7 +296,7 @@ fun ManagePlaylistsScreen(
             confirmLabel = "Rename",
             initialName = d.playlist.name,
             icon = Icons.Filled.DriveFileRenameOutline,
-            onConfirm = { name ->
+            onConfirm = { name, _ ->
                 dialog = null
                 viewModel.rename(d.playlist, name)
             },
@@ -301,6 +338,8 @@ private fun ManagedPlaylistRow(
     onClick: () -> Unit,
     onRename: () -> Unit,
     onDelete: () -> Unit,
+    /** Null hides the Public switch (servers without playlist visibility). */
+    onSetPublic: ((Boolean) -> Unit)?,
     modifier: Modifier = Modifier,
 ) {
     var menuOpen by remember { mutableStateOf(false) }
@@ -320,8 +359,9 @@ private fun ManagedPlaylistRow(
                     fallbackIcon = Icons.AutoMirrored.Filled.QueueMusic,
                 )
             },
-            supportingContent = playlist.trackCount?.let { { Text(songs(it)) } },
-            trailingContent = {
+            supportingContent = { PlaylistSubtitle(playlist) },
+            // Someone else's public playlist: listed so you know it's there, but not yours to change.
+            trailingContent = if (!playlist.canEdit) null else { {
                 Box {
                     IconButton(onClick = { menuOpen = true }) {
                         Icon(Icons.Filled.MoreVert, contentDescription = "More options for ${playlist.name}")
@@ -335,6 +375,22 @@ private fun ManagedPlaylistRow(
                                 onRename()
                             },
                         )
+                        onSetPublic?.let { setPublic ->
+                            val public = playlist.isPublic == true
+                            DropdownMenuItem(
+                                text = { Text("Public") },
+                                leadingIcon = {
+                                    Icon(if (public) Icons.Filled.Public else Icons.Filled.Lock, contentDescription = null)
+                                },
+                                // A menu switch reflects the state; tapping anywhere on the item flips it.
+                                trailingIcon = { Switch(checked = public, onCheckedChange = null) },
+                                onClick = {
+                                    menuOpen = false
+                                    setPublic(!public)
+                                },
+                            )
+                        }
+                        HorizontalDivider()
                         DropdownMenuItem(
                             text = { Text("Delete", color = MaterialTheme.colorScheme.error) },
                             leadingIcon = {
@@ -347,7 +403,7 @@ private fun ManagedPlaylistRow(
                         )
                     }
                 }
-            },
+            } },
         ) {
             Text(
                 playlist.name,

@@ -42,6 +42,7 @@ import pt.aguiarvieira.jellymusic.domain.model.Playlist
 import pt.aguiarvieira.jellymusic.domain.model.QueueSourceType
 import pt.aguiarvieira.jellymusic.domain.playlist.PlaylistAddTarget
 import pt.aguiarvieira.jellymusic.ui.feature.playlists.LocalAddToPlaylist
+import pt.aguiarvieira.jellymusic.ui.feature.playlists.PlaylistSubtitle
 import pt.aguiarvieira.jellymusic.ui.feature.downloads.AlbumArtDownloadBadge
 import pt.aguiarvieira.jellymusic.ui.feature.downloads.AlbumDownloadBar
 
@@ -302,13 +303,11 @@ fun PlaylistCard(
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
-                playlist.trackCount?.let {
-                    Text(
-                        text = "$it tracks",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
+                PlaylistSubtitle(
+                    playlist = playlist,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
                 AlbumDownloadBar(
                     status = downloadStatus,
                     modifier = Modifier.padding(top = 8.dp),

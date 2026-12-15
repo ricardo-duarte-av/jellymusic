@@ -146,7 +146,8 @@ class AddToPlaylistViewModel @Inject constructor(
     }
 
     private suspend fun loadPlaylists() {
-        val playlists = editor.playlists().toContentState()
+        // Others' public playlists are visible but not ours to add to.
+        val playlists = editor.editablePlaylists().toContentState()
         _state.update { it.copy(playlists = playlists) }
     }
 
@@ -163,12 +164,12 @@ class AddToPlaylistViewModel @Inject constructor(
     }
 
     /** Creates [name] holding the target's songs; it appears at the top of the list, ticked. */
-    fun createWith(name: String) {
+    fun createWith(name: String, public: Boolean) {
         if (_state.value.busy) return
         val pendingId = NEW_ROW_ID
         setStatus(pendingId, RowStatus.Busy)
         viewModelScope.launch {
-            val result = resolvedTracks().mapCatching { list -> editor.create(name, list).getOrThrow() to list.size }
+            val result = resolvedTracks().mapCatching { list -> editor.create(name, list, public).getOrThrow() to list.size }
             result.fold(
                 onSuccess = { (created, count) ->
                     _state.update { s ->
@@ -178,7 +179,7 @@ class AddToPlaylistViewModel @Inject constructor(
                             rowStatus = s.rowStatus - pendingId,
                         )
                     }
-                    finish(created.id, "Created with ${songs(count)}")
+                    finish(created.id, "Created with ${tracksLabel(count)}")
                 },
                 onFailure = { setStatus(pendingId, RowStatus.Failed(it.message ?: "Couldn't create the playlist")) },
             )
@@ -206,11 +207,11 @@ class AddToPlaylistViewModel @Inject constructor(
 
 private fun PlaylistAddResult.describe(): String = when {
     added == 0 -> "Already in this playlist"
-    skipped == 0 -> "Added ${songs(added)}"
-    else -> "Added ${songs(added)} · $skipped already there"
+    skipped == 0 -> "Added ${tracksLabel(added)}"
+    else -> "Added ${tracksLabel(added)} · $skipped already there"
 }
 
-internal fun songs(count: Int): String = if (count == 1) "1 song" else "$count songs"
+internal fun tracksLabel(count: Int): String = if (count == 1) "1 track" else "$count tracks"
 
 /**
  * Provides [LocalAddToPlaylist] to [content] and shows the add-to-playlist sheet when something
@@ -232,6 +233,7 @@ fun AddToPlaylistHost(
     if (state.target != null) {
         AddToPlaylistSheet(
             state = state,
+            allowPublic = capabilities.playlistVisibility,
             onDismiss = viewModel::close,
             onPick = viewModel::addTo,
             onCreate = viewModel::createWith,
@@ -244,9 +246,10 @@ fun AddToPlaylistHost(
 @Composable
 private fun AddToPlaylistSheet(
     state: AddToPlaylistUiState,
+    allowPublic: Boolean,
     onDismiss: () -> Unit,
     onPick: (Playlist) -> Unit,
-    onCreate: (String) -> Unit,
+    onCreate: (String, Boolean) -> Unit,
     onRetry: () -> Unit,
 ) {
     val target = state.target ?: return
@@ -307,10 +310,11 @@ private fun AddToPlaylistSheet(
         PlaylistNameDialog(
             title = "New playlist",
             confirmLabel = "Create",
-            supportingText = state.songCount?.let { "Starts with ${songs(it)}" },
-            onConfirm = { name ->
+            supportingText = state.songCount?.let { "Starts with ${tracksLabel(it)}" },
+            showPublicSwitch = allowPublic,
+            onConfirm = { name, public ->
                 naming = false
-                onCreate(name)
+                onCreate(name, public)
             },
             onDismiss = { naming = false },
         )
@@ -340,7 +344,7 @@ private fun SheetHeader(target: PlaylistAddTarget, songCount: Int?) {
                 style = MaterialTheme.typography.titleLargeEmphasized,
             )
             Text(
-                text = listOfNotNull(target.label, songCount?.let(::songs)).joinToString(" · "),
+                text = listOfNotNull(target.label, songCount?.let(::tracksLabel)).joinToString(" · "),
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 maxLines = 1,
@@ -402,7 +406,7 @@ private fun PlaylistChoiceRow(
             when (status) {
                 is RowStatus.Done -> Text(status.message, color = MaterialTheme.colorScheme.primary)
                 is RowStatus.Failed -> Text(status.message, color = MaterialTheme.colorScheme.error)
-                else -> playlist.trackCount?.let { Text(songs(it)) }
+                else -> PlaylistSubtitle(playlist)
             }
         },
         trailingContent = { StatusSlot(status) },

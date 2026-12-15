@@ -112,7 +112,11 @@ interface MusicRepository {
      * Creates a playlist named [name] holding [trackIds] (may be empty) and returns it. Check
      * [BackendCapabilities.playlistEditing] first, like the other playlist edits below.
      */
-    suspend fun createPlaylist(name: String, trackIds: List<String>): Result<Playlist> = unsupported()
+    suspend fun createPlaylist(name: String, trackIds: List<String>, public: Boolean = false): Result<Playlist> =
+        unsupported()
+
+    /** Makes the playlist visible to other users of the server, or private again. */
+    suspend fun setPlaylistPublic(playlistId: String, public: Boolean): Result<Unit> = unsupported()
 
     suspend fun renamePlaylist(playlistId: String, name: String): Result<Unit> = unsupported()
 
