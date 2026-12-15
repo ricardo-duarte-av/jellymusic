@@ -109,23 +109,17 @@ class ScreenshotTest {
         capture("03-playlists") {
             composeRule.onNodeWithText("Playlists").performClick()
             waitForTag("playlistCard")
-            settle()
+            // Subsonic playlists without server artwork build a cover mosaic from their songs
+            // after the card shows; give that fetch and the four covers time to land.
+            settle(if (isSubsonic) 8_000 else 2_000)
         }
-        // Folders tab (Subsonic): open the first top-level folder so the shot shows a list of
-        // album folders with their covers rather than a couple of bare library roots.
+        // Folders tab (Subsonic): the tab's own list of folders with their covers.
         if (composeRule.onAllNodesWithText("Folders").fetchSemanticsNodes().isNotEmpty()) {
             capture("11-folders") {
                 composeRule.onNodeWithText("Folders").performClick()
                 waitForTag("folderRow")
-                composeRule.onAllNodesWithTag("folderRow").onFirst().performClick()
-                // The folder page has a Back arrow (the tab doesn't); then wait for its own rows.
-                composeRule.waitUntil(NETWORK_TIMEOUT_MS) {
-                    composeRule.onAllNodesWithContentDescription("Back").fetchSemanticsNodes().isNotEmpty()
-                }
-                waitForTag("folderRow")
                 settle(4_000)
             }
-            returnToBrowse()
         }
         // --- Search (captured BEFORE playback) -------------------------------------
         // Run search before starting any playback. The album grid loaded fresh artwork
@@ -157,7 +151,9 @@ class ScreenshotTest {
             waitForTag("searchArtistRow")
             composeRule.onAllNodesWithTag("searchArtistRow").onFirst().performClick()
             waitForText("Artist mix")
-            settle(4_000)
+            // The biography and similar artists arrive in a separate request after the page
+            // opens; wait for the header to fill in before capturing.
+            settle(8_000)
         }
         // Back to Search for the album step below.
         runCatching {
