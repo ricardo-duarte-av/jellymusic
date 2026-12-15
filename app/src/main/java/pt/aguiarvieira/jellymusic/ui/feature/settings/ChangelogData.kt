@@ -21,8 +21,8 @@ val CHANGELOG: List<ChangelogVersion> = listOf(
         changes = listOf(
             "JellyMusic is now called Onda (Portuguese for \"wave\"), since it plays from Subsonic " +
                 "servers as well as Jellyfin. Your settings, downloads and sign-in are kept.",
-            "New app icon: a wave flowing into a music note. The playing notification's status-bar " +
-                "icon and the widget's badge match it.",
+            "New app icon: a wave flowing into a music note under a record-sun, matching the Play " +
+                "Store icon. The playing notification's status-bar icon and the widget's badge match it.",
         ),
     ),
     ChangelogVersion(

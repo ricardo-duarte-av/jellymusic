@@ -5,7 +5,7 @@
     android:viewportHeight="48">
     <!--
       Status-bar icon for the playback notification. Overrides Media3's default
-      (media3_notification_small_icon) with the launcher glyph from ic_launcher_foreground,
+      (media3_notification_small_icon) with the launcher glyph from ic_launcher_monochrome,
       cropped to its 48x48 bounds. Keep the two in step.
     -->
     <group

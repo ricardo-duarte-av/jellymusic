@@ -450,7 +450,7 @@ private fun AppIcon(colors: WidgetColors, size: Dp) {
         contentAlignment = Alignment.Center,
     ) {
         Image(
-            provider = ImageProvider(R.drawable.ic_launcher_foreground),
+            provider = ImageProvider(R.drawable.ic_launcher_monochrome),
             contentDescription = "Onda",
             colorFilter = ColorFilter.tint(ColorProvider(colors.iconGlyph)),
             modifier = GlanceModifier.size(size),
