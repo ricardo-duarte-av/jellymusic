@@ -18,7 +18,10 @@ val CHANGELOG: List<ChangelogVersion> = listOf(
     ChangelogVersion(
         version = null,
         date = null,
-        changes = emptyList(),
+        changes = listOf(
+            "Another new app icon: four notes riding an orange wave. It also looks right with themed " +
+                "icons, and the status-bar and widget icons match it.",
+        ),
     ),
     ChangelogVersion(
         version = "0.1.110",
