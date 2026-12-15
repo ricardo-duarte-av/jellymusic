@@ -80,6 +80,7 @@ internal class SubsonicMapper(
         isPublic = dto.public,
         owner = dto.owner,
         canEdit = isOwnedByCurrentUser(dto.owner),
+        changedAt = dto.changed,
     )
 
     /** No owner reported (older servers), or no known user: assume it's editable and let the server say no. */

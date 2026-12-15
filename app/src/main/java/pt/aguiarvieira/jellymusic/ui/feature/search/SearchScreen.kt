@@ -65,6 +65,7 @@ import pt.aguiarvieira.jellymusic.domain.model.TrackDownloadStatus
 import pt.aguiarvieira.jellymusic.domain.playlist.PlaylistAddTarget
 import pt.aguiarvieira.jellymusic.ui.components.AddToPlaylistMenuItem
 import pt.aguiarvieira.jellymusic.ui.components.ArtworkImage
+import pt.aguiarvieira.jellymusic.ui.components.PlaylistArtwork
 import pt.aguiarvieira.jellymusic.ui.feature.playlists.LocalAddToPlaylist
 import pt.aguiarvieira.jellymusic.ui.components.SearchResultsSkeleton
 import pt.aguiarvieira.jellymusic.ui.components.TrackRow
@@ -273,6 +274,7 @@ private fun ResultsContent(
                         subtitle = playlist.trackCount?.let { "$it tracks" },
                         artworkUrl = playlist.artworkUrl,
                         fallback = Icons.AutoMirrored.Filled.QueueMusic,
+                        artwork = { PlaylistArtwork(playlist, Modifier.size(48.dp)) },
                         onClick = { onPlaylistClick(playlist.id, playlist.name) },
                         downloadStatus = playlistStatuses[playlist.id],
                         onDownload = { onDownloadPlaylist(playlist) },
@@ -371,6 +373,8 @@ private fun ResultRow(
     onSubtitleClick: (() -> Unit)? = null,
     /** What "Add to playlist" adds (albums and artists); null leaves the entry out. */
     playlistTarget: PlaylistAddTarget? = null,
+    /** Replaces the plain artwork image (playlists draw a cover mosaic). */
+    artwork: (@Composable () -> Unit)? = null,
 ) {
     var menuOpen by remember { mutableStateOf(false) }
     val addToPlaylist = LocalAddToPlaylist.current?.takeIf { playlistTarget != null }
@@ -394,7 +398,7 @@ private fun ResultRow(
                         )
                     }
                 },
-                leadingContent = {
+                leadingContent = artwork ?: {
                     ArtworkImage(
                         url = artworkUrl,
                         contentDescription = null,

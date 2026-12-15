@@ -80,6 +80,7 @@ import pt.aguiarvieira.jellymusic.domain.repository.MusicRepository
 import pt.aguiarvieira.jellymusic.ui.common.ContentState
 import pt.aguiarvieira.jellymusic.ui.common.toContentState
 import pt.aguiarvieira.jellymusic.ui.components.ArtworkImage
+import pt.aguiarvieira.jellymusic.ui.components.PlaylistArtwork
 
 /**
  * Opens the add-to-playlist sheet for a target. Null when the server can't edit playlists, so menus
@@ -395,12 +396,7 @@ private fun PlaylistChoiceRow(
         modifier = modifier.clickable(enabled = enabled, onClick = onClick),
         colors = ListItemDefaults.colors(containerColor = Color.Transparent),
         leadingContent = {
-            ArtworkImage(
-                url = playlist.artworkUrl,
-                contentDescription = null,
-                modifier = Modifier.size(48.dp),
-                fallbackIcon = Icons.AutoMirrored.Filled.QueueMusic,
-            )
+            PlaylistArtwork(playlist = playlist, modifier = Modifier.size(48.dp))
         },
         supportingContent = {
             when (status) {

@@ -32,6 +32,8 @@ data class Playlist(
     val owner: String? = null,
     /** Whether the signed-in user may rename, delete or change its songs (false for others' public ones). */
     val canEdit: Boolean = true,
+    /** When it was last edited, as the server reports it; null when unknown. Keys the cover mosaic cache. */
+    val changedAt: String? = null,
 )
 
 data class Track(

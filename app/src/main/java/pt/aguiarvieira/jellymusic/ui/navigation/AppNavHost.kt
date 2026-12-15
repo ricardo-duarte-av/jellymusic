@@ -20,6 +20,8 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import pt.aguiarvieira.jellymusic.ui.components.LocalNavAnimatedVisibilityScope
 import pt.aguiarvieira.jellymusic.ui.components.LocalNowPlaying
+import pt.aguiarvieira.jellymusic.ui.components.LocalPlaylistCollages
+import pt.aguiarvieira.jellymusic.ui.components.PlaylistCollageViewModel
 import pt.aguiarvieira.jellymusic.ui.components.NowPlaying
 import pt.aguiarvieira.jellymusic.ui.components.LocalSharedTransitionScope
 import pt.aguiarvieira.jellymusic.ui.feature.browse.BrowseShell
@@ -45,6 +47,7 @@ fun AppNavHost(
     startAtHome: Boolean,
     navController: NavHostController = rememberNavController(),
     playbackViewModel: PlaybackViewModel = hiltViewModel(),
+    collageViewModel: PlaylistCollageViewModel = hiltViewModel(),
 ) {
     // What's playing and where it came from, for every card/row that marks itself as now playing.
     // Narrowed to those three fields so position ticks and metadata churn don't touch the readers.
@@ -60,6 +63,7 @@ fun AppNavHost(
         CompositionLocalProvider(
             LocalSharedTransitionScope provides this,
             LocalNowPlaying provides nowPlaying,
+            LocalPlaylistCollages provides collageViewModel.loader,
         ) {
     // Long-press "Add to playlist" from anywhere opens one sheet, hosted here above every screen.
     AddToPlaylistHost {

@@ -81,7 +81,7 @@ import pt.aguiarvieira.jellymusic.domain.repository.MusicRepository
 import pt.aguiarvieira.jellymusic.domain.playlist.PlaylistEditor
 import pt.aguiarvieira.jellymusic.ui.common.ContentState
 import pt.aguiarvieira.jellymusic.ui.common.toContentState
-import pt.aguiarvieira.jellymusic.ui.components.ArtworkImage
+import pt.aguiarvieira.jellymusic.ui.components.PlaylistArtwork
 import javax.inject.Inject
 
 @HiltViewModel
@@ -352,12 +352,7 @@ private fun ManagedPlaylistRow(
             modifier = Modifier.clickable(onClick = onClick),
             colors = ListItemDefaults.colors(containerColor = Color.Transparent),
             leadingContent = {
-                ArtworkImage(
-                    url = playlist.artworkUrl,
-                    contentDescription = null,
-                    modifier = Modifier.size(56.dp),
-                    fallbackIcon = Icons.AutoMirrored.Filled.QueueMusic,
-                )
+                PlaylistArtwork(playlist = playlist, modifier = Modifier.size(56.dp))
             },
             supportingContent = { PlaylistSubtitle(playlist) },
             // Someone else's public playlist: listed so you know it's there, but not yours to change.

@@ -103,6 +103,8 @@ data class PlaylistDto(
     val entry: List<SongDto> = emptyList(),
     val public: Boolean? = null,
     val owner: String? = null,
+    /** ISO time of the last edit (Gonic bumps it on every change). */
+    val changed: String? = null,
 )
 
 @Serializable

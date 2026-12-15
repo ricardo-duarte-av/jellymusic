@@ -108,6 +108,8 @@ import pt.aguiarvieira.jellymusic.domain.model.QueueSourceType
 import pt.aguiarvieira.jellymusic.ui.feature.player.MiniPlayer
 import pt.aguiarvieira.jellymusic.ui.feature.player.PlaybackViewModel
 import pt.aguiarvieira.jellymusic.ui.feature.playlists.LocalAddToPlaylist
+import pt.aguiarvieira.jellymusic.ui.components.CoverCollage
+import pt.aguiarvieira.jellymusic.domain.playlist.collageCovers
 import pt.aguiarvieira.jellymusic.ui.theme.AlbumTheme
 import pt.aguiarvieira.jellymusic.ui.theme.ArtworkTheme
 import pt.aguiarvieira.jellymusic.ui.theme.rememberArtworkColorScheme
@@ -825,8 +827,9 @@ private fun TrackListDetail(
                                     .padding(24.dp),
                                 horizontalAlignment = Alignment.CenterHorizontally,
                             ) {
-                                ArtworkImage(
-                                    url = heroArt,
+                                // Up to four distinct albums' covers, as on the playlist's card.
+                                CoverCollage(
+                                    urls = remember(tracks) { collageCovers(tracks) },
                                     contentDescription = title,
                                     modifier = Modifier.size(200.dp),
                                     shape = MaterialTheme.shapes.extraLarge,

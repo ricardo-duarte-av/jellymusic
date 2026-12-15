@@ -272,14 +272,12 @@ fun PlaylistCard(
         ) {
             Box {
                 Card(modifier = Modifier.padding(8.dp)) {
-                    ArtworkImage(
-                        url = playlist.artworkUrl,
-                        contentDescription = playlist.name,
+                    PlaylistArtwork(
+                        playlist = playlist,
                         modifier = Modifier
                             .fillMaxWidth()
                             .aspectRatio(1f),
                         shape = RectangleShape,
-                        fallbackIcon = Icons.AutoMirrored.Filled.QueueMusic,
                     )
                 }
                 AlbumArtDownloadBadge(

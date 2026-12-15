@@ -23,6 +23,8 @@ val CHANGELOG: List<ChangelogVersion> = listOf(
                 "and in each playlist's menu on the manage screen; public playlists show a globe",
             "Other users' public playlists show who made them and can no longer be edited by mistake: " +
                 "they're left out of Add to playlist, and Rename, Delete and Remove are hidden for them",
+            "Playlists without a cover from the server (Gonic) now show a mosaic of their first four " +
+                "different albums, on cards, in search, on the manage screen and on the playlist's page",
         ),
     ),
     ChangelogVersion(
