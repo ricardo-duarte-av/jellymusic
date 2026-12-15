@@ -20,7 +20,7 @@ import javax.inject.Singleton
 
 private const val TIMEOUT_MS = 20_000
 private const val API_VERSION = "1.16.1"
-const val SUBSONIC_CLIENT_NAME = "JellyMusic"
+const val SUBSONIC_CLIENT_NAME = "Onda"
 
 /** A `status="failed"` Subsonic response. Codes: https://opensubsonic.netlify.app/docs/responses/error/ */
 class SubsonicException(val code: Int, message: String?) : Exception("Subsonic error $code: $message") {

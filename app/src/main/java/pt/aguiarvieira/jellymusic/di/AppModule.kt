@@ -18,7 +18,7 @@ object AppModule {
     @Provides
     @Singleton
     fun provideJellyfin(@ApplicationContext context: Context): Jellyfin = createJellyfin {
-        clientInfo = ClientInfo(name = "JellyMusic", version = "0.1.0")
+        clientInfo = ClientInfo(name = "Onda", version = "0.1.0")
         this.context = context
     }
 }

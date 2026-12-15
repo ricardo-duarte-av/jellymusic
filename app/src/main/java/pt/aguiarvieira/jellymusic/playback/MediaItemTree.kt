@@ -57,7 +57,7 @@ class MediaItemTree @Inject constructor(
     private val downloadManager: MusicDownloadManager,
     private val queueStore: QueueStore,
 ) {
-    fun rootItem(): MediaItem = browsable(ROOT_ID, "JellyMusic", MediaMetadata.MEDIA_TYPE_FOLDER_MIXED)
+    fun rootItem(): MediaItem = browsable(ROOT_ID, "Onda", MediaMetadata.MEDIA_TYPE_FOLDER_MIXED)
 
     /**
      * Root served to a browser that asked for the *recent* tree (`LibraryParams.isRecent`), i.e. the
@@ -65,7 +65,7 @@ class MediaItemTree @Inject constructor(
      * [resumeItem]. See [PlaybackService.LibraryCallback.onGetLibraryRoot].
      */
     fun recentRootItem(): MediaItem =
-        browsable(RESUME_ROOT_ID, "JellyMusic", MediaMetadata.MEDIA_TYPE_FOLDER_MIXED)
+        browsable(RESUME_ROOT_ID, "Onda", MediaMetadata.MEDIA_TYPE_FOLDER_MIXED)
 
     suspend fun getChildren(parentId: String): List<MediaItem> = when {
         parentId == ROOT_ID -> contentNodes()

@@ -451,7 +451,7 @@ private fun AppIcon(colors: WidgetColors, size: Dp) {
     ) {
         Image(
             provider = ImageProvider(R.drawable.ic_launcher_foreground),
-            contentDescription = "JellyMusic",
+            contentDescription = "Onda",
             colorFilter = ColorFilter.tint(ColorProvider(colors.iconGlyph)),
             modifier = GlanceModifier.size(size),
         )
@@ -533,7 +533,7 @@ private fun EmptyState(compact: Boolean, colors: WidgetColors, openPlayer: Actio
         )
         if (!compact) {
             Text(
-                text = "Tap to open JellyMusic",
+                text = "Tap to open Onda",
                 style = TextStyle(color = ColorProvider(colors.subtitle), fontSize = 13.sp),
                 maxLines = 1,
             )

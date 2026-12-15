@@ -14,7 +14,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.platform.LocalContext
 
 /**
- * Root theme for JellyMusic.
+ * Root theme for Onda.
  *
  * Uses [MaterialExpressiveTheme] so every screen gets expressive motion, shapes and typography
  * defaults. Dynamic color (Material You) is used on API 31+, falling back to the expressive

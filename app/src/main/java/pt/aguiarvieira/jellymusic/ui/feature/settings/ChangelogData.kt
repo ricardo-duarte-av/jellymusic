@@ -18,7 +18,10 @@ val CHANGELOG: List<ChangelogVersion> = listOf(
     ChangelogVersion(
         version = null,
         date = null,
-        changes = emptyList(),
+        changes = listOf(
+            "JellyMusic is now called Onda (Portuguese for \"wave\"), since it plays from Subsonic " +
+                "servers as well as Jellyfin. Your settings, downloads and sign-in are kept.",
+        ),
     ),
     ChangelogVersion(
         version = "0.1.109",

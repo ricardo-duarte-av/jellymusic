@@ -72,7 +72,7 @@ class DownloadWorker(
     private fun buildNotification(text: String) =
         NotificationCompat.Builder(applicationContext, CHANNEL_ID)
             .setSmallIcon(android.R.drawable.stat_sys_download)
-            .setContentTitle("JellyMusic")
+            .setContentTitle("Onda")
             .setContentText(text)
             .setOngoing(true)
             .setSilent(true)

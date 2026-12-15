@@ -43,7 +43,7 @@ class SubsonicApiTest {
         val creds = SubsonicCredentials("https://music.example.com/", "alice", "tok", "salt")
         val url = creds.url("getAlbum", listOf("id" to "al 1", "skip" to null))
         assertEquals(
-            "https://music.example.com/rest/getAlbum.view?u=alice&t=tok&s=salt&v=1.16.1&c=JellyMusic&f=json&id=al+1",
+            "https://music.example.com/rest/getAlbum.view?u=alice&t=tok&s=salt&v=1.16.1&c=Onda&f=json&id=al+1",
             url,
         )
     }

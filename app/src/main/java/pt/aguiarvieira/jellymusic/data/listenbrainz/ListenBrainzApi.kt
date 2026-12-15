@@ -20,7 +20,7 @@ import javax.inject.Singleton
 
 private const val BASE_URL = "https://api.listenbrainz.org/1/"
 private const val TIMEOUT_MS = 15_000
-private const val CLIENT_NAME = "JellyMusic"
+private const val CLIENT_NAME = "Onda"
 
 /** Track details sent to ListenBrainz. */
 data class ListenMetadata(
