@@ -10,6 +10,7 @@
 | `subsonic_folders.jpg` | Folders tab (Subsonic) — a library folder's album folders with their covers |
 | `subsonic_artist.jpg` | Artist page (Subsonic) — biography and Artist mix |
 | `subsonic_albumview.jpg` | Album detail (Subsonic) — with the star rating button |
+| `subsonic_playlists.jpg` | Playlists tab (Subsonic) — cover mosaics and the public-playlist globe |
 
 The Jellyfin shots come from the `Screenshots` workflow run with `server = jellyfin`, the
 `subsonic_*` ones from `server = subsonic`; raw PNGs land in `generated/<server>/`.

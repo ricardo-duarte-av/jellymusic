@@ -276,6 +276,7 @@ jobs:
           if [ "$SERVER" = "subsonic" ]; then
             MAP=(
               [10-artist]=subsonic_artist
+              [03-playlists]=subsonic_playlists
               [11-folders]=subsonic_folders
               [04-album-detail]=subsonic_albumview
             )
