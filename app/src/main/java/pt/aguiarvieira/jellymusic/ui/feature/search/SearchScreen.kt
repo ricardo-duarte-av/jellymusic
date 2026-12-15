@@ -286,6 +286,8 @@ private fun ResultsContent(
                 item { SectionHeader("Artists") }
                 items(results.artists, key = { "ar-${it.id}" }) { artist ->
                     ResultRow(
+                        // Handle for ScreenshotTest to open an artist page.
+                        modifier = Modifier.testTag("searchArtistRow"),
                         title = artist.name,
                         subtitle = null,
                         artworkUrl = artist.artworkUrl,

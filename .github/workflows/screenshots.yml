@@ -2,7 +2,8 @@ name: Screenshots
 
 # Manual only. Boots an Android 17 (API 37) emulator, runs the ScreenshotTest
 # instrumentation (real login against the Jellyfin test server), pulls the captured
-# PNGs off the device, and commits them under screenshots/generated/.
+# PNGs off the device, and commits them under screenshots/generated/<server>/.
+# Run once per server kind (jellyfin / subsonic): each has its own secrets and output folder.
 #
 # NB: API 37 only ships 16 KB-page ("ps16k") system images and uses a versioned
 # package name (android-37.0 / android-37.1), which reactivecircus/android-emulator-runner
@@ -10,6 +11,12 @@ name: Screenshots
 on:
   workflow_dispatch:
     inputs:
+      server:
+        description: "Which test server to capture against"
+        required: true
+        type: choice
+        options: [jellyfin, subsonic]
+        default: jellyfin
       system-image:
         description: "Emulator system image package"
         required: false
@@ -22,12 +29,16 @@ on:
         description: "Album shown in the detail + now-playing shots (search term; first album hit is used)"
         required: false
         default: "skyrim - atmospheres"
+      artist:
+        description: "Artist shown in the artist-page shot (search term; first artist hit is used)"
+        required: false
+        default: "enya"
 
 permissions:
   contents: write
 
 concurrency:
-  group: screenshots-${{ github.ref }}
+  group: screenshots-${{ github.ref }}-${{ github.event.inputs.server }}
   cancel-in-progress: true
 
 env:
@@ -35,19 +46,22 @@ env:
   SYSTEM_IMAGE: ${{ github.event.inputs.system-image || 'system-images;android-37.0;google_apis_ps16k;x86_64' }}
   DEVICE: ${{ github.event.inputs.device || 'pixel_6' }}
   ALBUM: ${{ github.event.inputs.album || 'skyrim - atmospheres' }}
-  # Jellyfin server + login for the screenshot run. Supplied entirely via repo secrets
+  ARTIST: ${{ github.event.inputs.artist || 'enya' }}
+  SERVER: ${{ github.event.inputs.server || 'jellyfin' }}
+  # Server + login for the screenshot run. Supplied entirely via repo secrets
   # (Settings → Secrets and variables → Actions) so no server address or credentials live
-  # in the repo. All three are required — the job fails fast below if any is unset.
-  SERVER_URL: ${{ secrets.SCREENSHOT_SERVER_URL }}
-  USERNAME: ${{ secrets.SCREENSHOT_USERNAME }}
-  PASSWORD: ${{ secrets.SCREENSHOT_PASSWORD }}
+  # in the repo. Jellyfin: SCREENSHOT_SERVER_URL / _USERNAME / _PASSWORD. Subsonic:
+  # SCREENSHOT_SUBSONIC_URL / _USER / _PASSWORD. The job fails fast below if any is unset.
+  SERVER_URL: ${{ github.event.inputs.server == 'subsonic' && secrets.SCREENSHOT_SUBSONIC_URL || secrets.SCREENSHOT_SERVER_URL }}
+  USERNAME: ${{ github.event.inputs.server == 'subsonic' && secrets.SCREENSHOT_SUBSONIC_USER || secrets.SCREENSHOT_USERNAME }}
+  PASSWORD: ${{ github.event.inputs.server == 'subsonic' && secrets.SCREENSHOT_SUBSONIC_PASSWORD || secrets.SCREENSHOT_PASSWORD }}
   # Debug build carries the .debug applicationId suffix — its external files dir is
   # where the test writes the PNGs.
   APP_ID: pt.aguiarvieira.jellymusic.debug
 
 jobs:
   screenshots:
-    name: Capture screenshots (Android 17)
+    name: Capture screenshots (${{ github.event.inputs.server || 'jellyfin' }}, Android 17)
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
@@ -55,10 +69,10 @@ jobs:
 
       - name: Check required secrets
         run: |
-          : "${SERVER_URL:?SCREENSHOT_SERVER_URL secret is not set}"
-          : "${USERNAME:?SCREENSHOT_USERNAME secret is not set}"
-          : "${PASSWORD:?SCREENSHOT_PASSWORD secret is not set}"
-          echo "Credentials present."
+          : "${SERVER_URL:?server URL secret for $SERVER is not set}"
+          : "${USERNAME:?username secret for $SERVER is not set}"
+          : "${PASSWORD:?password secret for $SERVER is not set}"
+          echo "Credentials for $SERVER present."
 
       # The runner image no longer ships ImageMagick, so the PNG → JPG conversion below
       # needs it installed explicitly. Done early so a failure here doesn't waste the
@@ -208,6 +222,8 @@ jobs:
             -e username "$USERNAME" \
             -e password "$PASSWORD" \
             -e album "'$ALBUM'" \
+            -e artist "'$ARTIST'" \
+            -e server "$SERVER" \
             "${APP_ID}.test/androidx.test.runner.AndroidJUnitRunner" \
             | tee "$RUNNER_TEMP/instrument.out"
 
@@ -243,9 +259,9 @@ jobs:
             echo "No screenshots were produced — see the test log above." >&2
             exit 1
           fi
-          mkdir -p screenshots/generated
-          cp pulled/*.png screenshots/generated/
-          ls -la screenshots/generated
+          mkdir -p "screenshots/generated/$SERVER"
+          cp pulled/*.png "screenshots/generated/$SERVER/"
+          ls -la "screenshots/generated/$SERVER"
 
       - name: Refresh README screenshots
         run: |
@@ -253,16 +269,26 @@ jobs:
           # Promote the generated PNGs onto the curated JPGs the README embeds, so the README
           # stays in sync automatically. The widget shot (widget.jpg) has no generated source
           # and is left untouched. Only maps captures that were actually produced this run.
+          # The Jellyfin run feeds the main row; the Subsonic run feeds the Subsonic row.
           # ImageMagick 7 dropped the `convert` alias; prefer `magick` when present.
           IM=$(command -v magick || command -v convert)
-          declare -A MAP=(
-            [01-albums]=albumlist
-            [04-album-detail]=albumview
-            [05-now-playing]=nowplaying
-            [06-search]=search_screen
-          )
+          declare -A MAP
+          if [ "$SERVER" = "subsonic" ]; then
+            MAP=(
+              [10-artist]=subsonic_artist
+              [11-folders]=subsonic_folders
+              [04-album-detail]=subsonic_albumview
+            )
+          else
+            MAP=(
+              [01-albums]=albumlist
+              [04-album-detail]=albumview
+              [05-now-playing]=nowplaying
+              [06-search]=search_screen
+            )
+          fi
           for src in "${!MAP[@]}"; do
-            png="screenshots/generated/${src}.png"
+            png="screenshots/generated/$SERVER/${src}.png"
             jpg="screenshots/${MAP[$src]}.jpg"
             if [ -f "$png" ]; then
               "$IM" "$png" -quality 92 "$jpg"
@@ -276,15 +302,15 @@ jobs:
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@v4
         with:
-          name: screenshots
-          path: screenshots/generated/*.png
+          name: screenshots-${{ env.SERVER }}
+          path: screenshots/generated/${{ env.SERVER }}/*.png
           if-no-files-found: warn
 
       - name: Upload emulator + test logs
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@v4
         with:
-          name: emulator-logs
+          name: emulator-logs-${{ env.SERVER }}
           path: |
             ${{ runner.temp }}/emulator.log
             ${{ runner.temp }}/screenshot-test.log
@@ -302,5 +328,7 @@ jobs:
             echo "No screenshot changes to commit."
             exit 0
           fi
-          git commit -m "chore: regenerate screenshots (Android 17) [skip ci]"
+          git commit -m "chore: regenerate $SERVER screenshots (Android 17) [skip ci]"
+          # The other server's run may have pushed meanwhile; both only touch their own files.
+          git pull --rebase origin "${GITHUB_REF_NAME}"
           git push origin "HEAD:${GITHUB_REF_NAME}"

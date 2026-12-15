@@ -63,6 +63,14 @@ class ScreenshotTest {
     // for this query is used; pick a term whose top album hit is the one you want on show.
     private val albumQuery = args.getString("album") ?: "skyrim - atmospheres"
 
+    // Artist shown in the artist-page shot (10), opened from the first artist hit for this query.
+    // Pick one the server has a biography for.
+    private val artistQuery = args.getString("artist") ?: "enya"
+
+    // "jellyfin" or "subsonic": which kind of server [serverUrl] is. Only changes Subsonic-only
+    // steps (dismissing the queue-sync offer); Folders is captured wherever the tab exists.
+    private val isSubsonic = args.getString("server") == "subsonic"
+
     private val outputDir: File by lazy {
         val ctx = InstrumentationRegistry.getInstrumentation().targetContext
         // Internal storage: the workflow pulls these via `run-as`. adb can't read another
@@ -86,6 +94,9 @@ class ScreenshotTest {
         // Landed on the browse shell — wait for the album grid to actually populate
         // (the "Albums" tab label is present instantly, so it's not a content signal).
         waitForTag("albumCard")
+        // Subsonic queue sync offers to continue the queue an earlier run left on the server,
+        // as a snackbar over the bottom of the screen. Dismiss it so it isn't in the shots.
+        if (isSubsonic) dismissQueueOffer()
         settle()
         screenshot("01-albums")
 
@@ -99,6 +110,22 @@ class ScreenshotTest {
             composeRule.onNodeWithText("Playlists").performClick()
             waitForTag("playlistCard")
             settle()
+        }
+        // Folders tab (Subsonic): open the first top-level folder so the shot shows a list of
+        // album folders with their covers rather than a couple of bare library roots.
+        if (composeRule.onAllNodesWithText("Folders").fetchSemanticsNodes().isNotEmpty()) {
+            capture("11-folders") {
+                composeRule.onNodeWithText("Folders").performClick()
+                waitForTag("folderRow")
+                composeRule.onAllNodesWithTag("folderRow").onFirst().performClick()
+                // The folder page has a Back arrow (the tab doesn't); then wait for its own rows.
+                composeRule.waitUntil(NETWORK_TIMEOUT_MS) {
+                    composeRule.onAllNodesWithContentDescription("Back").fetchSemanticsNodes().isNotEmpty()
+                }
+                waitForTag("folderRow")
+                settle(4_000)
+            }
+            returnToBrowse()
         }
         // --- Search (captured BEFORE playback) -------------------------------------
         // Run search before starting any playback. The album grid loaded fresh artwork
@@ -118,8 +145,25 @@ class ScreenshotTest {
             // thumbnails time to finish. The rows appear a beat before their artwork loads,
             // and the previous blind sleep expired ~0.2s before the images completed
             // (verified in logcat: RealImageLoader "Successful" landed just after capture).
-            waitForText("tracks")
+            waitForTag("searchAlbumRow")
             settle(6_000)
+        }
+        // --- Artist page (biography, artist mix) -----------------------------------
+        capture("10-artist") {
+            val field = composeRule.onNode(hasSetTextAction())
+            field.performTextClearance()
+            field.performTextInput(artistQuery)
+            Espresso.closeSoftKeyboard()
+            waitForTag("searchArtistRow")
+            composeRule.onAllNodesWithTag("searchArtistRow").onFirst().performClick()
+            waitForText("Artist mix")
+            settle(4_000)
+        }
+        // Back to Search for the album step below.
+        runCatching {
+            if (composeRule.onAllNodesWithText("Artist mix").fetchSemanticsNodes().isNotEmpty()) {
+                pressBack()
+            }
         }
         // --- Album detail + now-playing via a specific album (content-dependent) ---
         // Reuse the open Search screen: swap the query for [albumQuery] and open the album from
@@ -183,6 +227,19 @@ class ScreenshotTest {
             block()
             screenshot(name)
         }.onFailure { Log.w(TAG, "Skipped screenshot '$name': ${it.message}") }
+    }
+
+    /** Waits briefly for the "Continue your queue" snackbar and dismisses it if it shows. */
+    private fun dismissQueueOffer() {
+        runCatching {
+            waitForText("Continue your queue", timeoutMs = 10_000)
+            runCatching { composeRule.onNodeWithContentDescription("Dismiss").performClick() }
+            // If the dismiss button wasn't found, wait for the snackbar to time out on its own.
+            composeRule.waitUntil(15_000) {
+                composeRule.onAllNodesWithText("Continue your queue", substring = true)
+                    .fetchSemanticsNodes().isEmpty()
+            }
+        }.onFailure { Log.i(TAG, "No queue offer to dismiss: ${it.message}") }
     }
 
     private fun waitForText(text: String, timeoutMs: Long = NETWORK_TIMEOUT_MS) {

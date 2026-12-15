@@ -14,6 +14,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import pt.aguiarvieira.jellymusic.domain.model.Folder
 import pt.aguiarvieira.jellymusic.domain.model.QueueSourceType
@@ -60,6 +61,7 @@ private fun FolderRow(folder: Folder, onClick: () -> Unit) {
                 NowPlayingBars(playing = nowPlaying.isPlaying, color = MaterialTheme.colorScheme.primary)
             }
         },
-        modifier = Modifier.clickable(onClick = onClick),
+        // testTag: handle for ScreenshotTest to open a folder.
+        modifier = Modifier.testTag("folderRow").clickable(onClick = onClick),
     )
 }
