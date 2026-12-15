@@ -1,0 +1,46 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="48"
+    android:viewportHeight="48">
+    <!--
+      Status-bar icon for the playback notification. Overrides Media3's default
+      (media3_notification_small_icon) with the launcher glyph from ic_launcher_foreground,
+      cropped to its 48x48 bounds. Keep the two in step.
+    -->
+    <group
+        android:translateX="-28"
+        android:translateY="-25.5">
+        <group
+            android:pivotX="55"
+            android:pivotY="52"
+            android:scaleX="0.78"
+            android:scaleY="0.78"
+            android:translateX="-1"
+            android:translateY="-1">
+            <!-- Wave -->
+            <path
+                android:pathData="M27,64 C30.78,55.35 33.72,55.35 37.50,64 C41.28,72.65 44.22,72.65 48.00,64 C51.78,55.35 54.72,55.35 58.50,64"
+                android:strokeColor="#FFFFFF"
+                android:strokeWidth="5.5"
+                android:strokeLineCap="round"
+                android:strokeLineJoin="round" />
+            <!-- Note head -->
+            <group
+                android:pivotX="66.5"
+                android:pivotY="63.5"
+                android:rotation="-22">
+                <path
+                    android:fillColor="#FFFFFF"
+                    android:pathData="M58.5,63.5 a8,6.2 0 1,0 16,0 a8,6.2 0 1,0 -16,0 Z" />
+            </group>
+            <!-- Stem and flag -->
+            <path
+                android:pathData="M72.6,62 L72.6,31 C74,38 83,38 81.5,49"
+                android:strokeColor="#FFFFFF"
+                android:strokeWidth="4.6"
+                android:strokeLineCap="round"
+                android:strokeLineJoin="round" />
+        </group>
+    </group>
+</vector>
