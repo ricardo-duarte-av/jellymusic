@@ -18,6 +18,11 @@ val CHANGELOG: List<ChangelogVersion> = listOf(
     ChangelogVersion(
         version = null,
         date = null,
+        changes = emptyList(),
+    ),
+    ChangelogVersion(
+        version = "0.1.108",
+        date = "15/12/2026",
         changes = listOf(
             "Make playlists public or private (Subsonic servers): a Public switch when creating one, " +
                 "and in each playlist's menu on the manage screen; public playlists show a globe",
