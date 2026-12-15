@@ -18,6 +18,11 @@ val CHANGELOG: List<ChangelogVersion> = listOf(
     ChangelogVersion(
         version = null,
         date = null,
+        changes = emptyList(),
+    ),
+    ChangelogVersion(
+        version = "0.1.107",
+        date = "15/12/2026",
         changes = listOf(
             "Playlist management (Subsonic servers): the new edit button on the Playlists tab lets you " +
                 "create, rename and delete playlists",
