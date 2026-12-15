@@ -59,7 +59,20 @@ class MusicDownloadManager @Inject constructor(
     private val downloadsDir: File
         get() = File(context.filesDir, "downloads").apply { mkdirs() }
 
+    /** Every saved cover with the URL it came from; files are shared, so each is checked once. */
+    private suspend fun repairSavedArtwork() {
+        val sources = buildMap {
+            dao.observeAlbums().first().forEach { r -> r.artworkPath?.let { putIfAbsent(it, r.artworkUrl) } }
+            dao.observePlaylists().first().forEach { r -> r.artworkPath?.let { putIfAbsent(it, r.artworkUrl) } }
+            dao.observeTracks().first().forEach { r -> r.artworkPath?.let { putIfAbsent(it, r.artworkUrl) } }
+        }
+        sources.forEach { (path, url) -> artworkCache.repairIfBroken(path, url) }
+    }
+
     init {
+        // Saved covers written before downloads were checked for completeness may be cut off (shown
+        // half-drawn, forever). Once per process, re-fetch any that are; whole ones cost a tail read.
+        scope.launch { repairSavedArtwork() }
         // Keep the completed-download map current for playback resolution. The on-disk check happens
         // here, on IO, and only when the row set changes — see [localFileUri].
         scope.launch {

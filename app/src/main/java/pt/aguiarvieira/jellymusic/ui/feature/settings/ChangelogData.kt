@@ -18,7 +18,12 @@ val CHANGELOG: List<ChangelogVersion> = listOf(
     ChangelogVersion(
         version = null,
         date = null,
-        changes = emptyList(),
+        changes = listOf(
+            "Fixed album covers sometimes showing only their top part (on the now-playing screen, the " +
+                "widget and elsewhere) and staying that way: cut-off downloads are now detected and " +
+                "fetched again, covers already broken in the cache are refreshed, and saved covers of " +
+                "downloaded music are repaired",
+        ),
     ),
     ChangelogVersion(
         version = "0.1.108",

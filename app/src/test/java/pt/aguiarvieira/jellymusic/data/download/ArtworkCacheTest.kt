@@ -1,8 +1,10 @@
 package pt.aguiarvieira.jellymusic.data.download
 
 import android.content.Context
+import android.util.Log
 import io.mockk.every
 import io.mockk.mockk
+import io.mockk.mockkStatic
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -32,6 +34,9 @@ class ArtworkCacheTest {
     private val unfetchableUrl = "file:///does-not-exist.jpg"
 
     private fun cache(): ArtworkCache {
+        // ArtworkCache reports failed or cut-off downloads to Android's log, absent on the JVM.
+        mockkStatic(Log::class)
+        every { Log.w(any(), any<String>()) } returns 0
         val context = mockk<Context>()
         every { context.filesDir } returns temporaryFolder.root
         return ArtworkCache(context)
@@ -42,6 +47,24 @@ class ArtworkCacheTest {
     private fun writeArtwork(contents: ByteArray): File = artworkFile().apply {
         parentFile?.mkdirs()
         writeBytes(contents)
+    }
+
+    @Test
+    fun `treats a cut-off JPEG as a miss and clears it`() = runTest {
+        // Starts like a JPEG but never reaches its end marker: a download that stopped part-way.
+        val cutOff = writeArtwork(byteArrayOf(0xFF.toByte(), 0xD8.toByte(), 0xFF.toByte(), 0xE0.toByte()) + ByteArray(500))
+
+        assertNull(cache().cache(itemId, unfetchableUrl))
+        assertFalse(cutOff.exists())
+    }
+
+    @Test
+    fun `serves a whole JPEG without refetching`() = runTest {
+        val whole = writeArtwork(
+            byteArrayOf(0xFF.toByte(), 0xD8.toByte()) + ByteArray(500) + byteArrayOf(0xFF.toByte(), 0xD9.toByte()),
+        )
+
+        assertEquals(whole.absolutePath, cache().cache(itemId, unfetchableUrl))
     }
 
     @Test
