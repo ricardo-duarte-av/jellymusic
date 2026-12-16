@@ -18,7 +18,9 @@ val CHANGELOG: List<ChangelogVersion> = listOf(
     ChangelogVersion(
         version = null,
         date = null,
-        changes = emptyList(),
+        changes = listOf(
+            "APK downloads on GitHub Releases are now named onda-….",
+        ),
     ),
     ChangelogVersion(
         version = "0.1.111",

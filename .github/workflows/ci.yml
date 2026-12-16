@@ -237,8 +237,8 @@ jobs:
         run: |
           set -euo pipefail
           tag="${GITHUB_REF_NAME}"
-          mv apks/app-debug.apk "apks/jellymusic-${tag}-debug.apk"
-          mv apks/app-release.apk "apks/jellymusic-${tag}-release.apk"
+          mv apks/app-debug.apk "apks/onda-${tag}-debug.apk"
+          mv apks/app-release.apk "apks/onda-${tag}-release.apk"
           ls -la apks
 
       - name: Create GitHub Release
