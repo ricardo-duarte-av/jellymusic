@@ -54,6 +54,12 @@ private const val ALBUM_PAGE_SIZE = 100
 /** `getAlbumList2` caps `size` at 500. */
 private const val ALBUM_LIST_MAX = 500
 private const val SEARCH_LIMIT = 40
+
+/**
+ * How many results per kind to ask `search3` for before ranking them locally (see [rankedBy]):
+ * some servers return unranked substring matches, so the best match can sit far down the list.
+ */
+private const val SEARCH_FETCH = 500
 private const val SMART_NODE_LIMIT = 100
 private const val GAIN_LOOKUP_CONCURRENCY = 4
 private const val MIX_SIZE = 50
@@ -435,24 +441,24 @@ class SubsonicMusicRepository @Inject constructor(
                     "search3", "searchResult3", SearchResultDto.serializer(),
                     listOf(
                         "query" to query,
-                        "songCount" to SEARCH_LIMIT,
-                        "albumCount" to SEARCH_LIMIT,
-                        "artistCount" to SEARCH_LIMIT,
+                        "songCount" to SEARCH_FETCH,
+                        "albumCount" to SEARCH_FETCH,
+                        "artistCount" to SEARCH_FETCH,
                     ) + folderParam(libraryId),
                 )
             }
             // search3 doesn't cover playlists; filter the (usually short) list by name.
             val playlists = async {
                 runCatching { playlists() }.getOrDefault(emptyList())
-                    .filter { it.name.contains(query, ignoreCase = true) }
-                    .take(SEARCH_LIMIT)
+                    .filter { it.name.contains(query.trim(), ignoreCase = true) }
+                    .rankedBy(query, SEARCH_LIMIT) { it.name }
                     .map(mapper::playlist)
             }
             val result = main.await()
             SearchResults(
-                tracks = result?.song.orEmpty().map(mapper::track),
-                albums = result?.album.orEmpty().map(mapper::album),
-                artists = result?.artist.orEmpty().map(mapper::artist),
+                tracks = result?.song.orEmpty().rankedBy(query, SEARCH_LIMIT) { it.title }.map(mapper::track),
+                albums = result?.album.orEmpty().rankedBy(query, SEARCH_LIMIT) { it.name ?: it.title }.map(mapper::album),
+                artists = result?.artist.orEmpty().rankedBy(query, SEARCH_LIMIT) { it.name }.map(mapper::artist),
                 playlists = playlists.await(),
             )
         }

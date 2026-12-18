@@ -16,9 +16,12 @@ data class ChangelogVersion(
 /** Newest first. Unreleased (version = null) always on top. */
 val CHANGELOG: List<ChangelogVersion> = listOf(
     ChangelogVersion(
-        version = null,
-        date = null,
+        version = "0.1.112",
+        date = "18/12/2026",
         changes = listOf(
+            "Search on Subsonic servers now puts the best matches first: exact titles, then titles " +
+                "starting with what you typed. Before, an exact match could be missing on servers " +
+                "like Gonic that return matches unsorted.",
             "APK downloads on GitHub Releases are now named onda-….",
         ),
     ),
