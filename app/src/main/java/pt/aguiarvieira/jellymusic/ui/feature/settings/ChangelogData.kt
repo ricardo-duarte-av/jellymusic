@@ -16,8 +16,8 @@ data class ChangelogVersion(
 /** Newest first. Unreleased (version = null) always on top. */
 val CHANGELOG: List<ChangelogVersion> = listOf(
     ChangelogVersion(
-        version = null,
-        date = null,
+        version = "0.1.115",
+        date = "20/12/2026",
         changes = listOf(
             "Opening an artist or a playlist from the library now animates its picture from the " +
                 "grid into the page, like albums already did. Artist pages now show the artist's " +
