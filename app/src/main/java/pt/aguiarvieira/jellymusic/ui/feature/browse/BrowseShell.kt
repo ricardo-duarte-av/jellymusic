@@ -112,8 +112,10 @@ private fun BackendCapabilities.browseTabs(): List<BrowseTab> =
 @Composable
 fun BrowseShell(
     onAlbumClick: (String, String, String?) -> Unit,
-    onArtistClick: (String, String) -> Unit,
-    onPlaylistClick: (String, String) -> Unit,
+    /** Artist id, name and image (the image lets the artist screen land the avatar transition). */
+    onArtistClick: (String, String, String?) -> Unit,
+    /** Playlist id, name and server image (null when it has none). */
+    onPlaylistClick: (String, String, String?) -> Unit,
     onFolderClick: (String, String) -> Unit,
     onExpandPlayer: () -> Unit,
     onOpenSettings: () -> Unit,
@@ -304,7 +306,7 @@ fun BrowseShell(
                             columns = columns,
                             onZoom = onZoom,
                             onAlbumClick = onAlbumClick,
-                            onArtistClick = onArtistClick,
+                            onArtistClick = { id, name -> onArtistClick(id, name, null) },
                             albumStatuses = albumStatuses,
                             onRequestDownload = { album ->
                                 pendingDownload = DownloadTarget.Album(album.id, album.name, album.artist, album.artworkUrl)
@@ -324,7 +326,7 @@ fun BrowseShell(
                             ) {
                                 Grid(columns = columns, onZoom = onZoom, contentPadding = padding.bottomInset()) {
                                     items(artists, key = { it.id }) { artist ->
-                                        ArtistCard(artist, onClick = { onArtistClick(artist.id, artist.name) })
+                                        ArtistCard(artist, onClick = { onArtistClick(artist.id, artist.name, artist.artworkUrl) })
                                     }
                                 }
                             }
@@ -344,7 +346,7 @@ fun BrowseShell(
                                     items(playlists, key = { it.id }) { playlist ->
                                         PlaylistCard(
                                             playlist,
-                                            onClick = { onPlaylistClick(playlist.id, playlist.name) },
+                                            onClick = { onPlaylistClick(playlist.id, playlist.name, playlist.artworkUrl) },
                                             downloadStatus = playlistStatuses[playlist.id],
                                             onDownload = {
                                                 pendingDownload = DownloadTarget.Playlist(

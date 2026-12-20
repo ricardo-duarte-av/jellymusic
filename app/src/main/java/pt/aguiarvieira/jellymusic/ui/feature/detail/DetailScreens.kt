@@ -82,6 +82,10 @@ import pt.aguiarvieira.jellymusic.ui.components.AlbumDetailSkeleton
 import pt.aguiarvieira.jellymusic.ui.components.GridSkeleton
 import pt.aguiarvieira.jellymusic.ui.components.albumArtSharedKey
 import pt.aguiarvieira.jellymusic.ui.components.albumContainerTransform
+import pt.aguiarvieira.jellymusic.ui.components.playlistArtSharedKey
+import pt.aguiarvieira.jellymusic.ui.components.LocalPlaylistCollages
+import pt.aguiarvieira.jellymusic.domain.playlist.PlaylistCollageLoader
+import kotlinx.coroutines.flow.MutableStateFlow
 import pt.aguiarvieira.jellymusic.ui.components.fastExitFade
 import pt.aguiarvieira.jellymusic.ui.components.sharedElementArt
 import pt.aguiarvieira.jellymusic.ui.components.FavoriteMarker
@@ -720,6 +724,17 @@ fun PlaylistDetailScreen(
     val playingTrackId by remember(playbackViewModel) {
         playbackViewModel.state.map { it.trackId }.distinctUntilChanged()
     }.collectAsStateWithLifecycle(initialValue = null)
+    // The hero shows what the playlist's card shows, so the cover can fly from card to hero (shared
+    // element) from the first frame: the server's own image when it has one; otherwise the mosaic
+    // of the loaded songs, or — until they load — the mosaic the grid card already built.
+    val collageLoader = LocalPlaylistCollages.current
+    val noCollages = remember { MutableStateFlow(emptyMap<String, PlaylistCollageLoader.Collage>()) }
+    val cardCollages by (collageLoader?.covers ?: noCollages).collectAsStateWithLifecycle()
+    val loadedTracks = (tracks as? ContentState.Data)?.value
+    val loadedCovers = remember(loadedTracks) { loadedTracks?.let(::collageCovers) }
+    val heroCovers = viewModel.heroArtworkUrl?.let(::listOf)
+        ?: loadedCovers
+        ?: cardCollages[viewModel.playlistId]?.urls.orEmpty()
 
     DownloadDialogs(
         target = pendingDownload,
@@ -735,6 +750,8 @@ fun PlaylistDetailScreen(
     )
     TrackListDetail(
         title = viewModel.title,
+        heroCovers = heroCovers,
+        heroSharedKey = playlistArtSharedKey(viewModel.playlistId),
         tracksState = tracks,
         isRefreshing = isRefreshing,
         onRefresh = viewModel::refresh,
@@ -764,6 +781,10 @@ fun PlaylistDetailScreen(
 @Composable
 private fun TrackListDetail(
     title: String,
+    /** Covers for the hero mosaic, available before the tracks load. */
+    heroCovers: List<String>,
+    /** Shared-element key tying the hero to the card it was opened from. */
+    heroSharedKey: Any,
     tracksState: ContentState<List<Track>>,
     isRefreshing: Boolean,
     onRefresh: () -> Unit,
@@ -811,7 +832,11 @@ private fun TrackListDetail(
             modifier = Modifier.fillMaxSize().padding(padding.withoutBottom()),
         ) {
             when (tracksState) {
-                ContentState.Loading -> TrackListDetailSkeleton(showTrackArtwork = showTrackArtwork)
+                ContentState.Loading -> TrackListDetailSkeleton(
+                    showTrackArtwork = showTrackArtwork,
+                    // The real cover, so the shared element has somewhere to land while loading.
+                    hero = { TrackListHero(heroCovers, title, heroSharedKey) },
+                )
                 // Scrollable so pull-to-refresh has something to drag on an error.
                 is ContentState.Error -> CenteredScrollable {
                     Text(tracksState.message, color = MaterialTheme.colorScheme.error)
@@ -827,13 +852,8 @@ private fun TrackListDetail(
                                     .padding(24.dp),
                                 horizontalAlignment = Alignment.CenterHorizontally,
                             ) {
-                                // Up to four distinct albums' covers, as on the playlist's card.
-                                CoverCollage(
-                                    urls = remember(tracks) { collageCovers(tracks) },
-                                    contentDescription = title,
-                                    modifier = Modifier.size(200.dp),
-                                    shape = MaterialTheme.shapes.extraLarge,
-                                )
+                                // Same cover as the playlist's card: its image, or up to four albums' covers.
+                                TrackListHero(heroCovers, title, heroSharedKey)
                                 Text(
                                     text = title,
                                     style = MaterialTheme.typography.headlineMediumEmphasized,
@@ -915,11 +935,23 @@ private fun TrackListDetail(
     }
 }
 
+/** The playlist screen's 200dp cover; one half of the card ↔ screen shared-element transition. */
+@Composable
+private fun TrackListHero(covers: List<String>, title: String, sharedKey: Any) {
+    CoverCollage(
+        urls = covers,
+        contentDescription = title,
+        modifier = Modifier.size(200.dp).sharedElementArt(sharedKey),
+        shape = MaterialTheme.shapes.extraLarge,
+    )
+}
+
 @Composable
 fun ArtistDetailScreen(
     onBack: () -> Unit,
     onAlbumClick: (String, String, String?) -> Unit,
-    onArtistClick: (String, String) -> Unit,
+    /** Artist id, name and image (null when unknown). */
+    onArtistClick: (String, String, String?) -> Unit,
     onExpandPlayer: () -> Unit,
     onOpenSettings: () -> Unit,
     viewModel: ArtistDetailViewModel = hiltViewModel(),
@@ -941,6 +973,7 @@ fun ArtistDetailScreen(
         onExpandPlayer = onExpandPlayer,
         onOpenSettings = onOpenSettings,
         artistId = viewModel.artistId,
+        avatarUrl = viewModel.heroArtworkUrl,
         onArtistClick = onArtistClick,
         favorite = isFavorite,
         onToggleFavorite = { viewModel.toggleFavorite() },
@@ -948,6 +981,8 @@ fun ArtistDetailScreen(
             ArtistHeader(
                 info = info,
                 artistId = viewModel.artistId,
+                artistName = viewModel.title,
+                avatarUrl = viewModel.heroArtworkUrl,
                 mixLoading = mixLoading,
                 onPlayMix = {
                     viewModel.loadMix { tracks ->
@@ -979,7 +1014,9 @@ private fun ArtistDetailContent(
     onExpandPlayer: () -> Unit,
     onOpenSettings: () -> Unit,
     artistId: String,
-    onArtistClick: (String, String) -> Unit,
+    /** The artist's image from the tapped card; shown above the albums while they load too. */
+    avatarUrl: String?,
+    onArtistClick: (String, String, String?) -> Unit,
     favorite: Boolean? = null,
     onToggleFavorite: (Boolean) -> Unit = {},
     header: @Composable () -> Unit = {},
@@ -1002,9 +1039,21 @@ private fun ArtistDetailContent(
             modifier = Modifier.fillMaxSize().padding(padding.withoutBottom()),
         ) {
             when (albumsState) {
-                ContentState.Loading -> GridSkeleton(
-                    cells = GridCells.Adaptive(minSize = 150.dp),
-                ) { AlbumCardSkeleton() }
+                ContentState.Loading -> Column(Modifier.fillMaxSize()) {
+                    // Where the header will put it, so the avatar lands its transition right away.
+                    if (avatarUrl != null) {
+                        ArtistAvatar(
+                            url = avatarUrl,
+                            name = title,
+                            artistId = artistId,
+                            modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+                        )
+                    }
+                    GridSkeleton(
+                        cells = GridCells.Adaptive(minSize = 150.dp),
+                        modifier = Modifier.weight(1f),
+                    ) { AlbumCardSkeleton() }
+                }
                 // Scrollable so pull-to-refresh has something to drag even with no albums/an error.
                 is ContentState.Error -> CenteredScrollable {
                     Text(albumsState.message, color = MaterialTheme.colorScheme.error)
@@ -1027,7 +1076,7 @@ private fun ArtistDetailContent(
                                 onClick = { onAlbumClick(album.id, album.name, album.artworkUrl) },
                                 // Only when it's someone else (a feature or compilation): this page is already the artist.
                                 onArtistClick = album.artistId?.takeIf { it != artistId }?.let { id ->
-                                    { onArtistClick(id, album.artist.orEmpty()) }
+                                    { onArtistClick(id, album.artist.orEmpty(), null) }
                                 },
                             )
                         }

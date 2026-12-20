@@ -17,7 +17,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 
 /**
- * Shared-element plumbing for cross-screen transitions (album grid ↔ album viewer).
+ * Shared-element plumbing for cross-screen transitions (album/artist/playlist grid ↔ their screens).
  *
  * The [SharedTransitionScope] is provided once, around the whole NavHost; each nav destination
  * provides its own [AnimatedVisibilityScope] (the `AnimatedContentScope` receiver of its
@@ -29,6 +29,12 @@ val LocalNavAnimatedVisibilityScope = compositionLocalOf<AnimatedVisibilityScope
 
 /** Shared-element key for an album's cover, matched between the grid card and the detail hero. */
 fun albumArtSharedKey(albumId: String): Any = "album-art-$albumId"
+
+/** Shared-element key for an artist's avatar, matched between the grid card and the artist screen. */
+fun artistArtSharedKey(artistId: String): Any = "artist-art-$artistId"
+
+/** Shared-element key for a playlist's cover, matched between the grid card and the playlist screen. */
+fun playlistArtSharedKey(playlistId: String): Any = "playlist-art-$playlistId"
 
 /**
  * Shared-element key for the now-playing cover, matched between the mini player bar and the full

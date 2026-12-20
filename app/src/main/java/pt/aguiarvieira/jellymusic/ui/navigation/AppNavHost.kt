@@ -110,8 +110,8 @@ fun AppNavHost(
             CompositionLocalProvider(LocalNavAnimatedVisibilityScope provides this) {
                 BrowseShell(
                     onAlbumClick = { id, name, art -> navController.navigateSingleTop(Routes.AlbumDetail(id, name, art)) },
-                    onArtistClick = { id, name -> navController.navigateSingleTop(Routes.ArtistDetail(id, name)) },
-                    onPlaylistClick = { id, name -> navController.navigateSingleTop(Routes.PlaylistDetail(id, name)) },
+                    onArtistClick = { id, name, art -> navController.navigateSingleTop(Routes.ArtistDetail(id, name, art)) },
+                    onPlaylistClick = { id, name, art -> navController.navigateSingleTop(Routes.PlaylistDetail(id, name, art)) },
                     onFolderClick = { id, name -> navController.navigateSingleTop(Routes.FolderDetail(id, name)) },
                     onExpandPlayer = { navController.navigateSingleTop(Routes.Player) },
                     onOpenSettings = { navController.navigateSingleTop(Routes.Settings) },
@@ -149,7 +149,7 @@ fun AppNavHost(
                 ArtistDetailScreen(
                     onBack = { navController.popBackStack() },
                     onAlbumClick = { id, name, art -> navController.navigateSingleTop(Routes.AlbumDetail(id, name, art)) },
-                    onArtistClick = { id, name -> navController.navigate(Routes.ArtistDetail(id, name)) },
+                    onArtistClick = { id, name, art -> navController.navigate(Routes.ArtistDetail(id, name, art)) },
                     onExpandPlayer = { navController.navigateSingleTop(Routes.Player) },
                     onOpenSettings = { navController.navigateSingleTop(Routes.Settings) },
                 )
@@ -157,13 +157,15 @@ fun AppNavHost(
         }
 
         composable<Routes.PlaylistDetail> {
-            PlaylistDetailScreen(
-                onBack = { navController.popBackStack() },
-                onAlbumClick = { id, name, art -> navController.navigateSingleTop(Routes.AlbumDetail(id, name, art)) },
-                onArtistClick = { id, name -> navController.navigateSingleTop(Routes.ArtistDetail(id, name)) },
-                onExpandPlayer = { navController.navigateSingleTop(Routes.Player) },
-                onOpenSettings = { navController.navigateSingleTop(Routes.Settings) },
-            )
+            CompositionLocalProvider(LocalNavAnimatedVisibilityScope provides this) {
+                PlaylistDetailScreen(
+                    onBack = { navController.popBackStack() },
+                    onAlbumClick = { id, name, art -> navController.navigateSingleTop(Routes.AlbumDetail(id, name, art)) },
+                    onArtistClick = { id, name -> navController.navigateSingleTop(Routes.ArtistDetail(id, name)) },
+                    onExpandPlayer = { navController.navigateSingleTop(Routes.Player) },
+                    onOpenSettings = { navController.navigateSingleTop(Routes.Settings) },
+                )
+            }
         }
 
         composable<Routes.FolderDetail> {

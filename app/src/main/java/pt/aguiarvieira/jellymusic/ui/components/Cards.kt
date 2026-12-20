@@ -201,7 +201,8 @@ fun ArtistCard(artist: Artist, onClick: () -> Unit, modifier: Modifier = Modifie
                     contentDescription = artist.name,
                     modifier = Modifier
                         .fillMaxWidth()
-                        .aspectRatio(1f),
+                        .aspectRatio(1f)
+                        .sharedElementArt(artistArtSharedKey(artist.id)),
                     shape = CircleShape,
                     fallbackIcon = Icons.Filled.Person,
                 )
@@ -276,7 +277,8 @@ fun PlaylistCard(
                         playlist = playlist,
                         modifier = Modifier
                             .fillMaxWidth()
-                            .aspectRatio(1f),
+                            .aspectRatio(1f)
+                            .sharedElementArt(playlistArtSharedKey(playlist.id)),
                         shape = RectangleShape,
                     )
                 }

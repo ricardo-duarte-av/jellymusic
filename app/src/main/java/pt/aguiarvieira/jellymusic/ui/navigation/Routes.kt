@@ -32,10 +32,21 @@ object Routes {
     )
 
     @Serializable
-    data class ArtistDetail(val artistId: String, val artistName: String)
+    data class ArtistDetail(
+        val artistId: String,
+        val artistName: String,
+        // Like AlbumDetail's: the tapped card's image, so the artist screen's avatar can land the
+        // shared-element transition from the first frame. Null when not opened from a card.
+        val artworkUrl: String? = null,
+    )
 
     @Serializable
-    data class PlaylistDetail(val playlistId: String, val playlistName: String)
+    data class PlaylistDetail(
+        val playlistId: String,
+        val playlistName: String,
+        // The playlist's server image, when it has one (the card shows it; so should the hero).
+        val artworkUrl: String? = null,
+    )
 
     /** Create, rename and delete playlists (servers that can edit them). */
     @Serializable

@@ -226,6 +226,8 @@ fun TrackListDetailSkeleton(
     modifier: Modifier = Modifier,
     showTrackArtwork: Boolean = false,
     trackCount: Int = 8,
+    /** The real 200dp cover, when it's known before the list loads; a pulsing box otherwise. */
+    hero: (@Composable () -> Unit)? = null,
 ) {
     SkeletonScreen {
         Column(modifier = modifier.fillMaxWidth()) {
@@ -233,7 +235,11 @@ fun TrackListDetailSkeleton(
                 modifier = Modifier.fillMaxWidth().padding(24.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
-                SkeletonBox(Modifier.size(200.dp), shape = MaterialTheme.shapes.extraLarge)
+                if (hero != null) {
+                    hero()
+                } else {
+                    SkeletonBox(Modifier.size(200.dp), shape = MaterialTheme.shapes.extraLarge)
+                }
                 Spacer(Modifier.height(16.dp))
                 SkeletonBox(Modifier.fillMaxWidth(0.6f).height(26.dp))
                 Spacer(Modifier.height(8.dp))

@@ -111,6 +111,9 @@ class PlaylistDetailViewModel @Inject constructor(
     val title: String = args.playlistName
     val playlistId: String = args.playlistId
 
+    /** The playlist's own image from the card, if the server has one; the hero prefers it. */
+    val heroArtworkUrl: String? = args.artworkUrl
+
     /** Whether the server can favourite playlists at all. */
     val canFavorite: Boolean = musicRepository.capabilities.value.playlistFavorites
 
@@ -201,6 +204,9 @@ class ArtistDetailViewModel @Inject constructor(
     private val args = savedStateHandle.toRoute<Routes.ArtistDetail>()
     val title: String = args.artistName
     val artistId: String = args.artistId
+
+    /** The artist's image from the tapped card; the avatar shown (and shared-element target). */
+    val heroArtworkUrl: String? = args.artworkUrl
 
     private val _albums = MutableStateFlow<ContentState<List<Album>>>(ContentState.Loading)
     val albums = _albums.asStateFlow()
