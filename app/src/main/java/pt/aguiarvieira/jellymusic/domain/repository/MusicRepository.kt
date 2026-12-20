@@ -102,6 +102,12 @@ interface MusicRepository {
     /** A playable mix seeded by an artist (similar songs, top songs, or the artist's own tracks). */
     suspend fun getArtistMix(artistId: String): Result<List<Track>> = unsupported()
 
+    /**
+     * A "song radio" seeded by [track]: songs similar to it, falling back to an artist mix. Never
+     * contains [track] itself — the caller plays it first and appends this behind it.
+     */
+    suspend fun getTrackMix(track: Track): Result<List<Track>> = unsupported()
+
     /** Top-level folders of [libraryId] (or all music folders when null). */
     suspend fun getFolderRoots(libraryId: String?): Result<List<Folder>> = unsupported()
 

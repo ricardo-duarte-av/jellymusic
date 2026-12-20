@@ -274,6 +274,21 @@ class SubsonicMusicRepository @Inject constructor(
         artistTracks(artistId).shuffled().take(MIX_SIZE)
     }
 
+    override suspend fun getTrackMix(track: Track): Result<List<Track>> {
+        val similar = query {
+            client.get(
+                "getSimilarSongs", "similarSongs", SongListDto.serializer(),
+                listOf("id" to track.id, "count" to MIX_SIZE),
+            )?.song.orEmpty().map(mapper::track)
+        }.getOrDefault(emptyList())
+        // No similarity data (servers without Last.fm, e.g. Gonic): an artist mix of the song's artist.
+        val tracks = similar.ifEmpty {
+            val artistId = track.artistId ?: return Result.success(emptyList())
+            getArtistMix(artistId).getOrElse { return Result.failure(it) }
+        }
+        return Result.success(tracks.filter { it.id != track.id }.distinctBy { it.id })
+    }
+
     private suspend fun topSongs(artistId: String): List<SongDto> {
         val params = if (SubsonicClient.EXT_TOP_SONGS_BY_ID in client.extensions.value) {
             listOf("id" to artistId, "count" to MIX_SIZE)

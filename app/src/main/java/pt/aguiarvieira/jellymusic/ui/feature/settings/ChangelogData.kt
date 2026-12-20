@@ -16,6 +16,16 @@ data class ChangelogVersion(
 /** Newest first. Unreleased (version = null) always on top. */
 val CHANGELOG: List<ChangelogVersion> = listOf(
     ChangelogVersion(
+        version = "0.1.113",
+        date = "20/12/2026",
+        changes = listOf(
+            "Tapping a song in search now starts a song radio: the song plays straight away and " +
+                "similar songs are queued after it, instead of the song playing alone (or repeating " +
+                "forever with repeat on).",
+            "Android Auto: Playlists is now one of the main tabs, no longer hidden in the ⋮ menu.",
+        ),
+    ),
+    ChangelogVersion(
         version = "0.1.112",
         date = "18/12/2026",
         changes = listOf(

@@ -118,6 +118,8 @@ class RoutingMusicRepository @Inject constructor(
 
     override suspend fun getArtistMix(artistId: String): Result<List<Track>> = current.getArtistMix(artistId)
 
+    override suspend fun getTrackMix(track: Track): Result<List<Track>> = current.getTrackMix(track)
+
     override suspend fun getFolderRoots(libraryId: String?): Result<List<Folder>> = current.getFolderRoots(libraryId)
 
     override suspend fun getFolder(folderId: String): Result<FolderContents> = current.getFolder(folderId)

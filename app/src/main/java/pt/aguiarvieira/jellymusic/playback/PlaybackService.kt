@@ -294,11 +294,11 @@ class PlaybackService : MediaLibraryService() {
         }
 
         // A queue started from an album plays on album gain in Auto mode, even shuffled; an artist
-        // mix always plays on track gain.
+        // mix or song radio always plays on track gain.
         override fun onPlaylistMetadataChanged(mediaMetadata: androidx.media3.common.MediaMetadata) {
             val source = QueueSourceMetadata.fromMetadata(mediaMetadata)
             gainProcessor.queueAlbumId = source?.takeIf { it.type == QueueSourceType.ALBUM }?.id
-            gainProcessor.queueIsMix = source?.type == QueueSourceType.ARTIST
+            gainProcessor.queueIsMix = source?.type == QueueSourceType.ARTIST || source?.type == QueueSourceType.RADIO
             gainProcessor.refresh()
         }
     }

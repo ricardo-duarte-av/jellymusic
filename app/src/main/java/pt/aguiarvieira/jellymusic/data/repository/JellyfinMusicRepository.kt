@@ -452,6 +452,18 @@ class JellyfinMusicRepository @Inject constructor(
         ).content.items.map { it.toTrack(urlBuilder) }
     }
 
+    /** Jellyfin's Instant Mix for the song, minus the seed (which it usually puts first). */
+    override suspend fun getTrackMix(track: Track): Result<List<Track>> = query { api ->
+        InstantMixApi(api).getInstantMixFromSong(
+            itemId = UUID.fromString(track.id),
+            limit = MIX_LIMIT,
+            fields = listOf(ItemFields.MEDIA_SOURCES),
+            enableUserData = true,
+        ).content.items.map { it.toTrack(urlBuilder) }
+            .filter { it.id != track.id }
+            .distinctBy { it.id }
+    }
+
     override val capabilities: StateFlow<BackendCapabilities> = MutableStateFlow(BackendCapabilities.JELLYFIN)
 
     override suspend fun getFavorite(itemId: String, kind: ItemKind): Result<Boolean> = query { api ->

@@ -185,7 +185,7 @@ fun AppNavHost(
                     onOpenSettings = { navController.navigateSingleTop(Routes.Settings) },
                     onNavigateToAlbum = { id, name, art -> navController.navigateSingleTop(Routes.AlbumDetail(id, name, art)) },
                     onNavigateToArtist = { id, name -> navController.navigateSingleTop(Routes.ArtistDetail(id, name)) },
-                    onNavigateToSource = { navController.navigateSingleTop(it.route()) },
+                    onNavigateToSource = { source -> source.route()?.let { navController.navigateSingleTop(it) } },
                 )
             }
         }
@@ -230,12 +230,13 @@ fun AppNavHost(
     }
 }
 
-/** The detail screen of the item a queue was started from. */
-private fun QueueSource.route(): Any = when (type) {
+/** The detail screen of the item a queue was started from; null when it has none (a song radio). */
+private fun QueueSource.route(): Any? = when (type) {
     QueueSourceType.ALBUM -> Routes.AlbumDetail(id, name)
     QueueSourceType.PLAYLIST -> Routes.PlaylistDetail(id, name)
     QueueSourceType.ARTIST -> Routes.ArtistDetail(id, name)
     QueueSourceType.FOLDER -> Routes.FolderDetail(id, name)
+    QueueSourceType.RADIO -> null
 }
 
 /**

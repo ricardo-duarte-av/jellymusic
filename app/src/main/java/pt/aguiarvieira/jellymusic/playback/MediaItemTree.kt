@@ -154,15 +154,19 @@ class MediaItemTree @Inject constructor(
      *
      * "Continue listening" is prepended when there is a saved queue, so resuming after the app was
      * killed is one tap even on a head unit that doesn't auto-resume on connect.
+     *
+     * Order matters: Android Auto shows only the first few root children (typically 4) as tabs and
+     * moves the rest into its overflow menu, so Playlists sits right after Recently Played to stay a
+     * tab even with "Continue listening" taking a slot.
      */
     private suspend fun contentNodes(): List<MediaItem> = listOfNotNull(resumeItem()) + listOf(
         browsable(RECENTLY_PLAYED_ID, "Recently Played", MediaMetadata.MEDIA_TYPE_FOLDER_ALBUMS),
+        browsable(PLAYLISTS_ID, "Playlists", MediaMetadata.MEDIA_TYPE_FOLDER_PLAYLISTS),
         browsable(MOST_PLAYED_ID, "Most Played", MediaMetadata.MEDIA_TYPE_FOLDER_ALBUMS),
         browsable(FAVORITES_ID, "Favourites", MediaMetadata.MEDIA_TYPE_FOLDER_ALBUMS),
         browsable(RECENTLY_ADDED_ID, "Recently Added", MediaMetadata.MEDIA_TYPE_FOLDER_ALBUMS),
         browsable(ALBUMS_ID, "Albums", MediaMetadata.MEDIA_TYPE_FOLDER_ALBUMS),
         browsable(ARTISTS_ID, "Artists", MediaMetadata.MEDIA_TYPE_FOLDER_ARTISTS),
-        browsable(PLAYLISTS_ID, "Playlists", MediaMetadata.MEDIA_TYPE_FOLDER_PLAYLISTS),
     )
 
     /**

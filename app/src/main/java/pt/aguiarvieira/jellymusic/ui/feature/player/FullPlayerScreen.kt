@@ -315,11 +315,12 @@ private fun PlayingFrom(source: QueueSource, onClick: () -> Unit) {
         QueueSourceType.PLAYLIST -> "playlist"
         QueueSourceType.ARTIST -> "artist mix"
         QueueSourceType.FOLDER -> "folder"
+        QueueSourceType.RADIO -> "song radio"
     }
     Column(
         modifier = Modifier
             .clip(RoundedCornerShape(8.dp))
-            .clickable(onClick = onClick)
+            .clickable(enabled = source.type != QueueSourceType.RADIO, onClick = onClick)
             .padding(horizontal = 8.dp, vertical = 2.dp),
     ) {
         Text(

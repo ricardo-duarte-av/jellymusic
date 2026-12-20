@@ -168,7 +168,7 @@ fun SearchScreen(
                         contentPadding = padding.bottomInset(),
                         onPlayTrack = { track ->
                             keyboard?.hide()
-                            playbackViewModel.play(listOf(track), 0)
+                            playbackViewModel.playRadio(track)
                         },
                         onAlbumClick = onAlbumClick,
                         onArtistClick = onArtistClick,

@@ -1,5 +1,6 @@
 package pt.aguiarvieira.jellymusic.ui.feature.player
 
+import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -16,6 +17,7 @@ import kotlinx.coroutines.flow.mapLatest
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import pt.aguiarvieira.jellymusic.domain.model.QueueSource
+import pt.aguiarvieira.jellymusic.domain.model.QueueSourceType
 import pt.aguiarvieira.jellymusic.domain.model.Lyrics
 import pt.aguiarvieira.jellymusic.domain.model.StreamSettings
 import pt.aguiarvieira.jellymusic.domain.model.Track
@@ -162,6 +164,19 @@ class PlaybackViewModel @Inject constructor(
 
     fun play(tracks: List<Track>, startIndex: Int, source: QueueSource? = null) =
         connection.playTracks(tracks, startIndex, source = source)
+    /**
+     * Song radio: plays [track] at once, then fetches songs similar to it and queues them behind it,
+     * so a song tapped in search doesn't end in silence (or loop alone on repeat).
+     */
+    fun playRadio(track: Track) {
+        val source = QueueSource(QueueSourceType.RADIO, track.id, listOfNotNull(track.name, track.artist).joinToString(" · "))
+        connection.playTracks(listOf(track), 0, source = source)
+        viewModelScope.launch {
+            musicRepository.getTrackMix(track)
+                .onSuccess { connection.appendIfSource(source, it) }
+                .onFailure { Log.w("PlaybackViewModel", "song radio for ${track.id} failed", it) }
+        }
+    }
     fun playShuffled(tracks: List<Track>, source: QueueSource? = null) =
         connection.playTracksShuffled(tracks, source)
     fun togglePlayPause() = connection.togglePlayPause()

@@ -182,6 +182,20 @@ class PlaybackConnection @Inject constructor(
     }
 
     /**
+     * Appends [tracks] to the end of the queue, but only while the queue is still the one started
+     * from [source]: a fetch that finishes after the user has started something else is dropped
+     * instead of tacked onto the new queue. Tracks already queued are skipped.
+     */
+    fun appendIfSource(source: QueueSource, tracks: List<Track>) {
+        val c = controller ?: return
+        if (QueueSourceMetadata.fromMetadata(c.playlistMetadata) != source) return
+        val queued = (0 until c.mediaItemCount).mapTo(HashSet()) { c.getMediaItemAt(it).mediaId }
+        val settings = streamCache.currentStreamSettings()
+        val items = tracks.map { mediaItemTree.trackMediaItem(it, settings) }.filter { it.mediaId !in queued }
+        if (items.isNotEmpty()) c.addMediaItems(items)
+    }
+
+    /**
      * Enqueues [tracks] in their natural order but with Media3 shuffle mode enabled, starting on a
      * random track. Unlike pre-shuffling the list, toggling shuffle off afterwards restores the
      * original order.

@@ -18,7 +18,7 @@ data class QueueTrack(
 
 /** What kind of library item a play queue was started from. */
 @Serializable
-enum class QueueSourceType { ALBUM, PLAYLIST, ARTIST, FOLDER }
+enum class QueueSourceType { ALBUM, PLAYLIST, ARTIST, FOLDER, RADIO }
 
 /**
  * Where the play queue came from: the album, playlist, artist (mix) or folder the user started it
