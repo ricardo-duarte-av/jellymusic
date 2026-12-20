@@ -164,6 +164,22 @@ class PlaybackService : MediaLibraryService() {
     @Inject
     lateinit var remoteQueueSync: RemoteQueueSync
 
+    @Inject
+    lateinit var musicRepository: pt.aguiarvieira.jellymusic.domain.repository.MusicRepository
+
+    /** Extends a queue that's about to end with similar songs (Settings → Autoplay). */
+    private val queueAutoplay by lazy {
+        QueueAutoplay(
+            player = { player },
+            repository = musicRepository,
+            settingsStore = settingsStore,
+            mediaItemTree = mediaItemTree,
+            streamCache = streamCache,
+            scope = serviceScope,
+            trackAt = { i -> if (i in 0 until player.mediaItemCount) queueTrackAt(i).toTrack() else null },
+        )
+    }
+
     private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
 
     /** The most recent Android Auto search, reused when Auto fetches its result pages. */
@@ -511,24 +527,28 @@ class PlaybackService : MediaLibraryService() {
         val count = player.mediaItemCount
         if (count == 0) return null
         return PersistedQueue(
-            items = (0 until count).map { i ->
-                val md = player.getMediaItemAt(i).mediaMetadata
-                QueueTrack(
-                    id = player.getMediaItemAt(i).mediaId.removePrefix("track/"),
-                    title = md.title?.toString().orEmpty(),
-                    artist = md.artist?.toString().orEmpty(),
-                    album = md.albumTitle?.toString(),
-                    albumId = StreamSettingsExtras.albumIdFrom(md.extras),
-                    artistId = StreamSettingsExtras.artistIdFrom(md.extras),
-                    artworkUrl = md.artworkUri?.toString(),
-                    durationMs = md.durationMs,
-                    normalizationGainDb = StreamSettingsExtras.gainDbFrom(md.extras),
-                )
-            },
+            items = (0 until count).map(::queueTrackAt),
             index = player.currentMediaItemIndex.coerceAtLeast(0),
             positionMs = player.currentPosition.coerceAtLeast(0L),
             savedAtMs = System.currentTimeMillis(),
             source = QueueSourceMetadata.fromMetadata(player.playlistMetadata),
+        )
+    }
+
+    /** The queue entry at [i] as its persistable form. */
+    private fun queueTrackAt(i: Int): QueueTrack {
+        val item = player.getMediaItemAt(i)
+        val md = item.mediaMetadata
+        return QueueTrack(
+            id = item.mediaId.removePrefix("track/"),
+            title = md.title?.toString().orEmpty(),
+            artist = md.artist?.toString().orEmpty(),
+            album = md.albumTitle?.toString(),
+            albumId = StreamSettingsExtras.albumIdFrom(md.extras),
+            artistId = StreamSettingsExtras.artistIdFrom(md.extras),
+            artworkUrl = md.artworkUri?.toString(),
+            durationMs = md.durationMs,
+            normalizationGainDb = StreamSettingsExtras.gainDbFrom(md.extras),
         )
     }
 
@@ -667,6 +687,9 @@ class PlaybackService : MediaLibraryService() {
                 it.addListener(gainListener)
                 it.addListener(queuePersistenceListener)
                 it.addListener(streamWindowListener)
+                it.addListener(queueAutoplay)
+                // Keeps songs autoplay appends at the end of a shuffled queue's play order.
+                it.setShuffleOrder(AppendingShuffleOrder())
                 // Diagnostic only — see [underrunLogger]. Keep it out of release builds entirely.
                 if (BuildConfig.DEBUG) it.addAnalyticsListener(underrunLogger)
             }
@@ -689,6 +712,7 @@ class PlaybackService : MediaLibraryService() {
         target.removeListener(gainListener)
         target.removeListener(queuePersistenceListener)
         target.removeListener(streamWindowListener)
+        target.removeListener(queueAutoplay)
         if (BuildConfig.DEBUG) target.removeAnalyticsListener(underrunLogger)
     }
 

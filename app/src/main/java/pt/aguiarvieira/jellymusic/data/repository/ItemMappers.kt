@@ -48,7 +48,9 @@ internal fun BaseItemDto.toPlaylist(urlBuilder: StreamUrlBuilder) = Playlist(
     id = id.toString(),
     name = name.orEmpty(),
     trackCount = childCount,
-    artworkUrl = urlBuilder.imageUrl(id.toString(), tag = primaryImageTag),
+    // Only when the playlist has an image of its own: an untagged URL just 404s, while null lets the
+    // app (and Android Auto) fall back to a mosaic of the playlist's album covers.
+    artworkUrl = primaryImageTag?.let { urlBuilder.imageUrl(id.toString(), tag = it) },
     isFavorite = userData?.isFavorite == true,
 )
 

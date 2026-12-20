@@ -77,6 +77,7 @@ fun SettingsScreen(
     val settings by viewModel.streamSettings.collectAsStateWithLifecycle()
     val dynamicTheme by viewModel.dynamicAlbumTheme.collectAsStateWithLifecycle()
     val lyricsEnabled by viewModel.lyricsEnabled.collectAsStateWithLifecycle()
+    val autoplay by viewModel.autoplay.collectAsStateWithLifecycle()
     val mobileSettings by viewModel.mobileStreamSettings.collectAsStateWithLifecycle()
     val streamCacheGb by viewModel.streamCacheGb.collectAsStateWithLifecycle()
     val streamCacheUsed by viewModel.streamCacheUsedBytes.collectAsStateWithLifecycle()
@@ -145,6 +146,21 @@ fun SettingsScreen(
                     )
                 }
                 Switch(checked = lyricsEnabled, onCheckedChange = viewModel::setLyricsEnabled)
+            }
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text("Autoplay", style = MaterialTheme.typography.bodyLarge)
+                    Text(
+                        text = "When the queue ends, keep playing similar songs. Not with repeat on.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                Switch(checked = autoplay, onCheckedChange = viewModel::setAutoplay)
             }
 
             // Recovery for a corrupt cached cover: wipes Coil's image cache so artwork re-fetches.

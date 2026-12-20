@@ -106,6 +106,14 @@ class SettingsStore @Inject constructor(
         prefs[KEY_LYRICS_ENABLED] ?: false
     }
 
+    /**
+     * Whether a queue that is about to run out (repeat off) is extended with songs similar to its
+     * last one, so playback doesn't just stop. Defaults on.
+     */
+    val autoplay: Flow<Boolean> = context.dataStore.data.map { prefs ->
+        prefs[KEY_AUTOPLAY] ?: true
+    }
+
     /** Whether the user's favourites are auto-downloaded for offline listening. Defaults off. */
     val downloadFavorites: Flow<Boolean> = context.dataStore.data.map { prefs ->
         prefs[KEY_DOWNLOAD_FAVORITES] ?: false
@@ -204,6 +212,10 @@ class SettingsStore @Inject constructor(
         context.dataStore.edit { it[KEY_DYNAMIC_ALBUM_THEME] = enabled }
     }
 
+    suspend fun setAutoplay(enabled: Boolean) {
+        context.dataStore.edit { it[KEY_AUTOPLAY] = enabled }
+    }
+
     suspend fun setLyricsEnabled(enabled: Boolean) {
         context.dataStore.edit { it[KEY_LYRICS_ENABLED] = enabled }
     }
@@ -265,6 +277,7 @@ class SettingsStore @Inject constructor(
         val KEY_REPLAYGAIN_PREAMP_DB = floatPreferencesKey("replaygain_preamp_db")
         val KEY_DYNAMIC_ALBUM_THEME = booleanPreferencesKey("dynamic_album_theme")
         val KEY_LYRICS_ENABLED = booleanPreferencesKey("lyrics_enabled")
+        val KEY_AUTOPLAY = booleanPreferencesKey("autoplay")
         val KEY_DOWNLOAD_FAVORITES = booleanPreferencesKey("download_favorites")
         val KEY_DOWNLOAD_FAVORITES_METERED = booleanPreferencesKey("download_favorites_metered")
         val KEY_ALBUM_SORT = stringPreferencesKey("album_sort")

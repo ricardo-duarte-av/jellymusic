@@ -56,6 +56,7 @@ class MediaItemTree @Inject constructor(
     private val streamCache: StreamCache,
     private val downloadManager: MusicDownloadManager,
     private val queueStore: QueueStore,
+    private val playlistCollages: pt.aguiarvieira.jellymusic.domain.playlist.PlaylistCollageLoader,
 ) {
     fun rootItem(): MediaItem = browsable(ROOT_ID, "Onda", MediaMetadata.MEDIA_TYPE_FOLDER_MIXED)
 
@@ -101,8 +102,11 @@ class MediaItemTree @Inject constructor(
             artists().filter { letterOf(it.name) == letter }.map { it.toMediaItem() }
         }
 
-        parentId == PLAYLISTS_ID ->
-            musicRepository.getPlaylists(libraryId()).getOrDefault(emptyList()).map { it.toMediaItem() }
+        parentId == PLAYLISTS_ID -> {
+            val playlists = musicRepository.getPlaylists(libraryId()).getOrDefault(emptyList())
+            val covers = playlistCollages.awaitCovers(playlists, COLLAGE_WAIT_MS)
+            playlists.map { it.toMediaItem(covers[it.id]?.firstOrNull()) }
+        }
 
         parentId.startsWith(ARTIST_PREFIX) ->
             musicRepository.getArtistAlbums(parentId.removePrefix(ARTIST_PREFIX))
@@ -136,7 +140,7 @@ class MediaItemTree @Inject constructor(
         return results.artists.map { it.toMediaItem().inGroup("Artists") } +
             results.albums.map { it.toMediaItem().inGroup("Albums") } +
             results.tracks.map { trackMediaItem(it, settings).inGroup("Songs") } +
-            results.playlists.map { it.toMediaItem().inGroup("Playlists") }
+            results.playlists.map { it.toMediaItem(cachedCover(it)).inGroup("Playlists") }
     }
 
     private fun MediaItem.inGroup(title: String): MediaItem {
@@ -377,13 +381,22 @@ class MediaItemTree @Inject constructor(
         artworkUri = artworkUrl?.toUri(),
     )
 
-    private fun Playlist.toMediaItem() = browsable(
+    /**
+     * A playlist with no image of its own shows its first album's cover ([fallbackCover], from the
+     * app's playlist mosaics): Android Auto can't draw the in-app 2×2 mosaic from URLs.
+     */
+    private fun Playlist.toMediaItem(fallbackCover: String? = null) = browsable(
         id = PLAYLIST_PREFIX + id,
         title = name,
         mediaType = MediaMetadata.MEDIA_TYPE_PLAYLIST,
-        artworkUri = artworkUrl?.toUri(),
+        artworkUri = (artworkUrl ?: fallbackCover)?.toUri(),
         isPlayable = true,
     )
+
+    /** A mosaic cover already loaded for [playlist], without waiting for one (search results). */
+    private fun cachedCover(playlist: Playlist): String? =
+        if (playlist.artworkUrl != null) null
+        else playlistCollages.covers.value[playlist.id]?.urls?.firstOrNull().also { playlistCollages.request(playlist) }
 
     private fun browsable(
         id: String,
@@ -408,6 +421,9 @@ class MediaItemTree @Inject constructor(
 
     companion object {
         const val ROOT_ID = "root"
+
+        /** How long the Playlists tab waits for cover mosaics before showing what it has. */
+        private const val COLLAGE_WAIT_MS = 3_000L
         const val ALBUMS_ID = "albums"
         const val ARTISTS_ID = "artists"
         const val PLAYLISTS_ID = "playlists"

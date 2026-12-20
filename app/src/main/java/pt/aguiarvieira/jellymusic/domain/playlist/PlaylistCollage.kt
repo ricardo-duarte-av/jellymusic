@@ -6,10 +6,12 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
+import kotlinx.coroutines.withTimeoutOrNull
 import pt.aguiarvieira.jellymusic.domain.model.Playlist
 import pt.aguiarvieira.jellymusic.domain.model.Track
 import pt.aguiarvieira.jellymusic.domain.repository.MusicRepository
@@ -66,6 +68,20 @@ class PlaylistCollageLoader @Inject constructor(
                 requested.remove(playlist.id, key)
             }
         }
+    }
+
+    /**
+     * Requests the mosaics of every playlist in [playlists] that has no image, waits up to [waitMs]
+     * for them, and returns what's loaded by then (playlist id → covers). Playlists still loading are
+     * missing from the result; they are there on the next call.
+     */
+    suspend fun awaitCovers(playlists: List<Playlist>, waitMs: Long): Map<String, List<String>> {
+        val missing = playlists.filter { it.artworkUrl == null }
+        if (missing.isEmpty()) return emptyMap()
+        missing.forEach(::request)
+        withTimeoutOrNull(waitMs) { covers.first { loaded -> missing.all { it.id in loaded } } }
+        val loaded = covers.value
+        return missing.mapNotNull { p -> loaded[p.id]?.let { p.id to it.urls } }.toMap()
     }
 
     data class Collage(val key: String, val urls: List<String>)
