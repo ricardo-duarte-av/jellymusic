@@ -16,14 +16,15 @@ data class ChangelogVersion(
 /** Newest first. Unreleased (version = null) always on top. */
 val CHANGELOG: List<ChangelogVersion> = listOf(
     ChangelogVersion(
-        version = null,
-        date = null,
+        version = "0.1.114",
+        date = "20/12/2026",
         changes = listOf(
             "Autoplay: when any queue is about to end (album, playlist, radio), similar songs are " +
                 "added so the music keeps going. Works with shuffle; not with repeat on. Can be turned " +
                 "off in Settings → Autoplay.",
-            "Playlists without an image of their own now show their album covers: as a mosaic in " +
-                "the app (now on Jellyfin too) and as the first album's cover in Android Auto.",
+            "Android Auto: playlists without an image of their own (e.g. on Gonic) now show their " +
+                "first album's cover instead of just a name. In the app, such playlists on Jellyfin " +
+                "now get the album-cover mosaic too.",
         ),
     ),
     ChangelogVersion(
