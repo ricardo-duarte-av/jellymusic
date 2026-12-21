@@ -16,8 +16,8 @@ data class ChangelogVersion(
 /** Newest first. Unreleased (version = null) always on top. */
 val CHANGELOG: List<ChangelogVersion> = listOf(
     ChangelogVersion(
-        version = null,
-        date = null,
+        version = "0.1.116",
+        date = "21/12/2026",
         changes = listOf(
             "Smoother cover art while scrolling the library: covers just off screen load ahead of " +
                 "time, more of them stay ready in memory, and a pulsing placeholder fades into the " +
