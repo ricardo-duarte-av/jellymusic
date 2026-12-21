@@ -24,6 +24,7 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.QueueMusic
@@ -83,6 +84,7 @@ import pt.aguiarvieira.jellymusic.domain.model.MusicLibrary
 import pt.aguiarvieira.jellymusic.ui.common.ContentState
 import pt.aguiarvieira.jellymusic.ui.components.AlbumCard
 import pt.aguiarvieira.jellymusic.ui.components.AlbumCardSkeleton
+import pt.aguiarvieira.jellymusic.ui.components.PrefetchGridArtwork
 import pt.aguiarvieira.jellymusic.ui.components.ArtistCard
 import pt.aguiarvieira.jellymusic.ui.components.ArtistCardSkeleton
 import pt.aguiarvieira.jellymusic.ui.components.GridSkeleton
@@ -324,7 +326,12 @@ fun BrowseShell(
                                 onRefresh = viewModel::refreshArtists,
                                 modifier = Modifier.fillMaxSize(),
                             ) {
-                                Grid(columns = columns, onZoom = onZoom, contentPadding = padding.bottomInset()) {
+                                Grid(
+                                    columns = columns,
+                                    onZoom = onZoom,
+                                    contentPadding = padding.bottomInset(),
+                                    artworkUrlAt = { i -> artists.getOrNull(i)?.artworkUrl },
+                                ) {
                                     items(artists, key = { it.id }) { artist ->
                                         ArtistCard(artist, onClick = { onArtistClick(artist.id, artist.name, artist.artworkUrl) })
                                     }
@@ -342,7 +349,12 @@ fun BrowseShell(
                                 onRefresh = viewModel::refreshPlaylists,
                                 modifier = Modifier.fillMaxSize(),
                             ) {
-                                Grid(columns = columns, onZoom = onZoom, contentPadding = padding.bottomInset()) {
+                                Grid(
+                                    columns = columns,
+                                    onZoom = onZoom,
+                                    contentPadding = padding.bottomInset(),
+                                    artworkUrlAt = { i -> playlists.getOrNull(i)?.artworkUrl },
+                                ) {
                                     items(playlists, key = { it.id }) { playlist ->
                                         PlaylistCard(
                                             playlist,
@@ -542,7 +554,13 @@ private fun AlbumsPagingContent(
             onRefresh = { albums.refresh() },
             modifier = Modifier.fillMaxSize(),
         ) {
-            Grid(columns = columns, onZoom = onZoom, contentPadding = contentPadding) {
+            Grid(
+                columns = columns,
+                onZoom = onZoom,
+                contentPadding = contentPadding,
+                // peek: reading ahead must not trigger page loads (and skips the trailing spinner).
+                artworkUrlAt = { i -> if (i < albums.itemCount) albums.peek(i)?.artworkUrl else null },
+            ) {
                 items(
                     count = albums.itemCount,
                     key = albums.itemKey { it.id },
@@ -598,8 +616,12 @@ private fun Grid(
     columns: Int,
     onZoom: (Int) -> Unit,
     contentPadding: PaddingValues,
+    /** Artwork URL of the item at an index (null if none/not loaded), to load covers ahead of the scroll. */
+    artworkUrlAt: ((Int) -> String?)? = null,
     content: androidx.compose.foundation.lazy.grid.LazyGridScope.() -> Unit,
 ) {
+    val gridState = rememberLazyGridState()
+    if (artworkUrlAt != null) PrefetchGridArtwork(gridState, columns, urlAt = artworkUrlAt)
     Box(
         modifier = Modifier
             .fillMaxSize()
@@ -637,6 +659,7 @@ private fun Grid(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(horizontal = 8.dp),
+            state = gridState,
             contentPadding = contentPadding,
             content = content,
         )
