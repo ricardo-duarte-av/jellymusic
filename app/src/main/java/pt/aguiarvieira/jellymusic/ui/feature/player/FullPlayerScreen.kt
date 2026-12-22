@@ -519,69 +519,7 @@ private fun NowPlayingBody(
                             enter = fadeIn() + expandVertically(),
                             exit = fadeOut() + shrinkVertically(),
                         ) {
-                            // Tapping the quality/source lines opens the full track info.
-                            val showInfo = LocalItemInfo.current
-                            Column(
-                                horizontalAlignment = Alignment.CenterHorizontally,
-                                modifier = Modifier.clickableTo(
-                                    enabled = showInfo != null && state.trackId != null,
-                                    onClick = {
-                                        state.trackId?.let {
-                                            showInfo?.invoke(InfoTarget(it, ItemKind.TRACK, state.title, state.artworkUri))
-                                        }
-                                    },
-                                ),
-                            ) {
-                                // File quality: original details, "original → transcoded" when streaming
-                                // transcode is on, or just the transcoded format when playing a
-                                // downloaded transcoded file.
-                                qualityLabel?.let {
-                                    Text(
-                                        text = it,
-                                        style = MaterialTheme.typography.labelMedium,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                        textAlign = TextAlign.Center,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis,
-                                        modifier = Modifier.padding(top = 6.dp),
-                                    )
-                                }
-                                // Source: playing from a local download vs streaming from the server.
-                                if (state.hasMedia) {
-                                    Row(
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        modifier = Modifier.padding(top = 4.dp),
-                                    ) {
-                                        Icon(
-                                            imageVector = if (state.isLocal) {
-                                                Icons.Filled.Save
-                                            } else {
-                                                Icons.Filled.CloudQueue
-                                            },
-                                            contentDescription = null,
-                                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                            modifier = Modifier.size(14.dp),
-                                        )
-                                        Spacer(Modifier.width(4.dp))
-                                        Text(
-                                            text = buildString {
-                                                append(if (state.isLocal) "Downloaded" else "Streaming")
-                                                // The normalization actually applied to this track.
-                                                appliedGain?.let { append("  ·  ").append(it.label()) }
-                                            },
-                                            style = MaterialTheme.typography.labelSmall,
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                        )
-                                        Spacer(Modifier.width(6.dp))
-                                        Icon(
-                                            imageVector = Icons.Outlined.Info,
-                                            contentDescription = "Track info",
-                                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                            modifier = Modifier.size(14.dp),
-                                        )
-                                    }
-                                }
-                            }
+                            QualityAndSource(state, qualityLabel, appliedGain)
                         }
                     }
                 },
@@ -606,6 +544,73 @@ private fun NowPlayingBody(
                 Spacer(Modifier.height(4.dp))
             } else {
                 Spacer(Modifier.weight(1f))
+            }
+        }
+    }
+}
+
+/** The playing file's quality, and whether it's streamed or downloaded; tap for the full track info. */
+@Composable
+private fun QualityAndSource(state: PlaybackUiState, qualityLabel: String?, appliedGain: AppliedGain?) {
+    val showInfo = LocalItemInfo.current
+    Column(
+        horizontalAlignment = Alignment.CenterHorizontally,
+        modifier = Modifier.clickableTo(
+            enabled = showInfo != null && state.trackId != null,
+            onClick = {
+                state.trackId?.let {
+                    showInfo?.invoke(InfoTarget(it, ItemKind.TRACK, state.title, state.artworkUri))
+                }
+            },
+        ),
+    ) {
+        // File quality: original details, "original → transcoded" when streaming
+        // transcode is on, or just the transcoded format when playing a
+        // downloaded transcoded file.
+        qualityLabel?.let {
+            Text(
+                text = it,
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                textAlign = TextAlign.Center,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.padding(top = 6.dp),
+            )
+        }
+        // Source: playing from a local download vs streaming from the server.
+        if (state.hasMedia) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier.padding(top = 4.dp),
+            ) {
+                Icon(
+                    imageVector = if (state.isLocal) {
+                        Icons.Filled.Save
+                    } else {
+                        Icons.Filled.CloudQueue
+                    },
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.size(14.dp),
+                )
+                Spacer(Modifier.width(4.dp))
+                Text(
+                    text = buildString {
+                        append(if (state.isLocal) "Downloaded" else "Streaming")
+                        // The normalization actually applied to this track.
+                        appliedGain?.let { append("  ·  ").append(it.label()) }
+                    },
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                Spacer(Modifier.width(6.dp))
+                Icon(
+                    imageVector = Icons.Outlined.Info,
+                    contentDescription = "Track info",
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.size(14.dp),
+                )
             }
         }
     }

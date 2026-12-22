@@ -91,6 +91,7 @@ private val DETAIL_FIELDS = listOf(
     ItemFields.DATE_CREATED,
 )
 
+@Suppress("TooManyFunctions") // the full repository surface
 @Singleton
 class JellyfinMusicRepository @Inject constructor(
     private val clientProvider: JellyfinClientProvider,

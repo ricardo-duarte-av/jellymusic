@@ -1155,18 +1155,18 @@ class PlaybackService : MediaLibraryService() {
             LibraryResult.ofItemList(ImmutableList.copyOf(items), params)
         }
     }
+}
 
-    /**
-     * Slices out the requested page. Media3 rejects (as an error, which Auto shows as an empty list)
-     * any result larger than `pageSize`, so a paged request — e.g. from Auto's A–Z jump — must get
-     * exactly its page, not the whole list. An unpaged request (pageSize = Int.MAX_VALUE, how Auto
-     * normally browses) sends everything in one Binder transaction, so cap it at
-     * [MAX_CHILDREN_PER_NODE] to stay under the ~1MB transaction limit.
-     */
-    private fun List<MediaItem>.page(page: Int, pageSize: Int): List<MediaItem> {
-        if (pageSize == Int.MAX_VALUE) return take(MAX_CHILDREN_PER_NODE)
-        val from = page.toLong() * pageSize
-        if (page < 0 || pageSize <= 0 || from >= size) return emptyList()
-        return subList(from.toInt(), minOf(size.toLong(), from + pageSize).toInt())
-    }
+/**
+ * Slices out the requested page. Media3 rejects (as an error, which Auto shows as an empty list)
+ * any result larger than `pageSize`, so a paged request — e.g. from Auto's A–Z jump — must get
+ * exactly its page, not the whole list. An unpaged request (pageSize = Int.MAX_VALUE, how Auto
+ * normally browses) sends everything in one Binder transaction, so cap it at
+ * [MAX_CHILDREN_PER_NODE] to stay under the ~1MB transaction limit.
+ */
+private fun List<MediaItem>.page(page: Int, pageSize: Int): List<MediaItem> {
+    if (pageSize == Int.MAX_VALUE) return take(MAX_CHILDREN_PER_NODE)
+    val from = page.toLong() * pageSize
+    if (page < 0 || pageSize <= 0 || from >= size) return emptyList()
+    return subList(from.toInt(), minOf(size.toLong(), from + pageSize).toInt())
 }

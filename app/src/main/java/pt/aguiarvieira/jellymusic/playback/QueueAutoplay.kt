@@ -49,9 +49,7 @@ internal class QueueAutoplay(
 
     private fun maybeExtend() {
         val p = player()
-        if (p.repeatMode != Player.REPEAT_MODE_OFF || p.mediaItemCount == 0) return
-        if (job?.isActive == true) return
-        if (remainingAfterCurrent(p) > REFILL_THRESHOLD) return
+        if (job?.isActive == true || !isNearEnd(p)) return
         val lastIndex = p.currentTimeline.getLastWindowIndex(p.shuffleModeEnabled)
         if (lastIndex == C.INDEX_UNSET) return
         val seed = trackAt(lastIndex) ?: return
@@ -67,6 +65,10 @@ internal class QueueAutoplay(
                 .onFailure { Log.w(TAG, "autoplay mix for ${seed.id} failed", it) }
         }
     }
+
+    /** Whether the queue is about to run out (never, on repeat). */
+    private fun isNearEnd(p: Player): Boolean =
+        p.repeatMode == Player.REPEAT_MODE_OFF && p.mediaItemCount > 0 && remainingAfterCurrent(p) <= REFILL_THRESHOLD
 
     private fun append(seed: Track, mix: List<Track>) {
         val p = player()
