@@ -4,6 +4,8 @@ import org.jellyfin.sdk.model.api.BaseItemDto
 import org.jellyfin.sdk.model.api.ImageType
 import org.jellyfin.sdk.model.api.ItemSortBy
 import org.jellyfin.sdk.model.api.MediaStreamType
+import pt.aguiarvieira.jellymusic.domain.model.ItemDetails
+import pt.aguiarvieira.jellymusic.domain.model.TrackFile
 import pt.aguiarvieira.jellymusic.data.jellyfin.StreamUrlBuilder
 import pt.aguiarvieira.jellymusic.domain.model.Album
 import pt.aguiarvieira.jellymusic.domain.model.AlbumSort
@@ -11,6 +13,31 @@ import pt.aguiarvieira.jellymusic.domain.model.Artist
 import pt.aguiarvieira.jellymusic.domain.model.Playlist
 import pt.aguiarvieira.jellymusic.domain.model.Track
 import pt.aguiarvieira.jellymusic.domain.model.TrackAudioInfo
+import java.time.Instant
+import java.time.LocalDateTime
+import java.time.ZoneId
+
+/** The info-sheet fields read off the item itself; albums and playlists add their files' totals. */
+internal fun BaseItemDto.toDetails() = ItemDetails(
+    year = productionYear,
+    genres = genres.orEmpty(),
+    labels = studios.orEmpty().mapNotNull { it.name },
+    playCount = userData?.playCount?.toLong(),
+    lastPlayed = userData?.lastPlayedDate?.toInstantOrNull(),
+    added = dateCreated?.toInstantOrNull(),
+)
+
+internal fun BaseItemDto.toTrackFile(urlBuilder: StreamUrlBuilder): TrackFile {
+    val source = mediaSources?.firstOrNull()
+    return TrackFile(toTrack(urlBuilder), source?.size, source?.path)
+}
+
+/**
+ * The SDK hands out server times already converted to the device's zone. Null for .NET's "no date"
+ * (0001-01-01, or the last day of year 0 west of UTC), which Jellyfin sends for some playlists.
+ */
+internal fun LocalDateTime.toInstantOrNull(): Instant? =
+    takeIf { it.year > 1 }?.atZone(ZoneId.systemDefault())?.toInstant()
 
 private const val TICKS_PER_MS = 10_000L
 

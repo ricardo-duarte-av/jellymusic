@@ -41,7 +41,11 @@ import pt.aguiarvieira.jellymusic.domain.model.Artist
 import pt.aguiarvieira.jellymusic.domain.model.Playlist
 import pt.aguiarvieira.jellymusic.domain.model.QueueSourceType
 import pt.aguiarvieira.jellymusic.domain.playlist.PlaylistAddTarget
+import pt.aguiarvieira.jellymusic.ui.feature.info.ItemInfoMenuItem
+import pt.aguiarvieira.jellymusic.ui.feature.info.LocalItemInfo
 import pt.aguiarvieira.jellymusic.ui.feature.playlists.LocalAddToPlaylist
+import pt.aguiarvieira.jellymusic.domain.model.InfoTarget
+import pt.aguiarvieira.jellymusic.domain.model.ItemKind
 import pt.aguiarvieira.jellymusic.ui.feature.playlists.PlaylistSubtitle
 import pt.aguiarvieira.jellymusic.ui.feature.downloads.AlbumArtDownloadBadge
 import pt.aguiarvieira.jellymusic.ui.feature.downloads.AlbumDownloadBar
@@ -60,7 +64,9 @@ fun AlbumCard(
 ) {
     var menuOpen by remember { mutableStateOf(false) }
     val addToPlaylist = LocalAddToPlaylist.current
-    val hasMenu = onDownload != null || onRemoveLocal != null || onArtistClick != null || addToPlaylist != null
+    val showInfo = LocalItemInfo.current
+    val hasMenu = onDownload != null || onRemoveLocal != null || onArtistClick != null || addToPlaylist != null ||
+        showInfo != null
     val canRemove = downloadStatus?.isComplete == true || downloadStatus?.inProgress == true
 
     Box {
@@ -174,6 +180,12 @@ fun AlbumCard(
                     )
                 }
             }
+            showInfo?.let { open ->
+                ItemInfoMenuItem(ItemKind.ALBUM) {
+                    menuOpen = false
+                    open(InfoTarget.of(album))
+                }
+            }
         }
     }
 }
@@ -258,7 +270,8 @@ fun PlaylistCard(
     onRemoveLocal: (() -> Unit)? = null,
 ) {
     var menuOpen by remember { mutableStateOf(false) }
-    val hasMenu = onDownload != null || onRemoveLocal != null
+    val showInfo = LocalItemInfo.current
+    val hasMenu = onDownload != null || onRemoveLocal != null || showInfo != null
     val canRemove = downloadStatus?.isComplete == true || downloadStatus?.inProgress == true
 
     Box {
@@ -336,6 +349,12 @@ fun PlaylistCard(
                             remove()
                         },
                     )
+                }
+            }
+            showInfo?.let { open ->
+                ItemInfoMenuItem(ItemKind.PLAYLIST) {
+                    menuOpen = false
+                    open(InfoTarget.of(playlist))
                 }
             }
         }

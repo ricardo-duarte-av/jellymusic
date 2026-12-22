@@ -34,6 +34,7 @@ import pt.aguiarvieira.jellymusic.ui.feature.onboarding.ConnectServerScreen
 import pt.aguiarvieira.jellymusic.ui.feature.onboarding.LoginScreen
 import pt.aguiarvieira.jellymusic.ui.feature.player.FullPlayerScreen
 import pt.aguiarvieira.jellymusic.ui.feature.player.PlaybackViewModel
+import pt.aguiarvieira.jellymusic.ui.feature.info.ItemInfoHost
 import pt.aguiarvieira.jellymusic.ui.feature.playlists.AddToPlaylistHost
 import pt.aguiarvieira.jellymusic.ui.feature.playlists.ManagePlaylistsScreen
 import pt.aguiarvieira.jellymusic.ui.feature.search.SearchScreen
@@ -67,6 +68,8 @@ fun AppNavHost(
         ) {
     // Long-press "Add to playlist" from anywhere opens one sheet, hosted here above every screen.
     AddToPlaylistHost {
+    // Likewise the track/album/playlist info sheet.
+    ItemInfoHost {
     NavHost(
         navController = navController,
         startDestination = if (startAtHome) Routes.Home else Routes.ConnectServer,
@@ -226,6 +229,7 @@ fun AppNavHost(
                 onPlaylistClick = { id, name -> navController.navigateSingleTop(Routes.PlaylistDetail(id, name)) },
             )
         }
+    }
     }
     }
         }

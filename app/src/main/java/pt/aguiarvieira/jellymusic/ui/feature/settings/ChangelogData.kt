@@ -16,6 +16,15 @@ data class ChangelogVersion(
 /** Newest first. Unreleased (version = null) always on top. */
 val CHANGELOG: List<ChangelogVersion> = listOf(
     ChangelogVersion(
+        version = null,
+        date = null,
+        changes = listOf(
+            "Track, album and playlist info: long-press a song, album or playlist, or tap the info " +
+                "button on its page, to see its format, size, file location, genres, play count, dates " +
+                "and more. In the player, tap the quality line.",
+        ),
+    ),
+    ChangelogVersion(
         version = "0.1.116",
         date = "21/12/2026",
         changes = listOf(

@@ -35,6 +35,7 @@ import pt.aguiarvieira.jellymusic.domain.model.AudioCodec
 import pt.aguiarvieira.jellymusic.domain.model.BackendCapabilities
 import pt.aguiarvieira.jellymusic.domain.model.Folder
 import pt.aguiarvieira.jellymusic.domain.model.FolderContents
+import pt.aguiarvieira.jellymusic.domain.model.ItemDetails
 import pt.aguiarvieira.jellymusic.domain.model.ItemKind
 import pt.aguiarvieira.jellymusic.domain.model.Lyrics
 import pt.aguiarvieira.jellymusic.domain.model.MusicLibrary
@@ -321,9 +322,11 @@ class SubsonicMusicRepository @Inject constructor(
         client.get("getPlaylists", "playlists", PlaylistsDto.serializer())?.playlist.orEmpty()
 
     override suspend fun getPlaylistTracks(playlistId: String): Result<List<Track>> = query {
-        client.get("getPlaylist", "playlist", PlaylistDto.serializer(), listOf("id" to playlistId))
-            ?.entry.orEmpty().map(mapper::track)
+        playlist(playlistId)?.entry.orEmpty().map(mapper::track)
     }
+
+    private suspend fun playlist(playlistId: String): PlaylistDto? =
+        client.get("getPlaylist", "playlist", PlaylistDto.serializer(), listOf("id" to playlistId))
 
     override suspend fun createPlaylist(name: String, trackIds: List<String>, public: Boolean): Result<Playlist> = query {
         val chunks = trackIds.chunked(PLAYLIST_EDIT_CHUNK)
@@ -424,6 +427,15 @@ class SubsonicMusicRepository @Inject constructor(
 
     override suspend fun getTrackAudioInfo(trackId: String): Result<TrackAudioInfo?> = query {
         mapper.audioInfo(song(trackId))
+    }
+
+    override suspend fun getItemDetails(itemId: String, kind: ItemKind): Result<ItemDetails> = query {
+        when (kind) {
+            ItemKind.TRACK -> mapper.details(song(itemId))
+            ItemKind.ALBUM -> mapper.details(album(itemId))
+            ItemKind.PLAYLIST -> mapper.details(playlist(itemId) ?: error("Playlist $itemId not found"))
+            ItemKind.ARTIST -> throw UnsupportedOperationException("Artists have their own page")
+        }
     }
 
     override suspend fun getLyrics(trackId: String): Result<Lyrics?> = query {

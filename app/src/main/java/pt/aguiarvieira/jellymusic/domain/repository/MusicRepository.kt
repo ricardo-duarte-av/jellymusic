@@ -11,6 +11,7 @@ import pt.aguiarvieira.jellymusic.domain.model.Folder
 import pt.aguiarvieira.jellymusic.domain.model.FolderContents
 import pt.aguiarvieira.jellymusic.domain.model.RemoteQueue
 import pt.aguiarvieira.jellymusic.domain.model.BackendCapabilities
+import pt.aguiarvieira.jellymusic.domain.model.ItemDetails
 import pt.aguiarvieira.jellymusic.domain.model.ItemKind
 import pt.aguiarvieira.jellymusic.domain.model.Lyrics
 import pt.aguiarvieira.jellymusic.domain.model.Playlist
@@ -68,6 +69,9 @@ interface MusicRepository {
 
     /** Original audio-stream details (codec/sample rate/bit depth/bitrate) for a track. */
     suspend fun getTrackAudioInfo(trackId: String): Result<TrackAudioInfo?>
+
+    /** Everything the server knows about a track, album or playlist, for its info sheet. */
+    suspend fun getItemDetails(itemId: String, kind: ItemKind): Result<ItemDetails>
 
     /**
      * The track's lyrics, or `null` when the server has none for it (a 404, which is the common

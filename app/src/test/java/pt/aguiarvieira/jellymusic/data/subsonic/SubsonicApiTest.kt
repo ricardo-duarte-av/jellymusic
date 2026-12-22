@@ -107,6 +107,37 @@ class SubsonicApiTest {
     }
 
     @Test
+    fun `album details add up its songs`() {
+        val album = http.decode(http.parse(fixture("getAlbum.json")), "album", AlbumDto.serializer())!!
+        val details = mapper.details(album)
+        assertEquals(3, details.trackCount)
+        assertEquals(album.song.sumOf { it.duration!! } * 1000L, details.durationMs)
+        assertEquals(-4.14f, details.albumGainDb!!, 0.001f)
+        assertEquals(3, details.formats.values.sum())
+    }
+
+    @Test
+    fun `song details read file facts and dates`() {
+        val json = """{"subsonic-response":{"status":"ok","song":{"id":"tr-1","title":"T","suffix":"flac",
+            "path":"A/B/01.flac","size":798402957,"genre":"Rock; Pop","genres":[{"name":"Rock"},{"name":"Pop"}],
+            "playCount":3,"played":"2026-12-15T20:34:02Z","created":"2026-06-16T18:19:44.705339805Z"}}}"""
+        val details = mapper.details(http.decode(http.parse(json), "song", SongDto.serializer())!!)
+        assertEquals("A/B/01.flac", details.path)
+        assertEquals(798402957L, details.sizeBytes)
+        assertEquals(listOf("Rock", "Pop"), details.genres)
+        assertEquals(3L, details.playCount)
+        assertEquals(java.time.Instant.parse("2026-12-15T20:34:02Z"), details.lastPlayed)
+    }
+
+    @Test
+    fun `plain subsonic genre and unreadable dates`() {
+        val details = mapper.details(SongDto(id = "1", genre = "Rock", created = "yesterday"))
+        assertEquals(listOf("Rock"), details.genres)
+        assertNull(details.added)
+        assertEquals(0L, details.playCount)
+    }
+
+    @Test
     fun `artists index flattens`() {
         val artists = http.decode(http.parse(fixture("getArtists.json")), "artists", IndexesDto.serializer())!!
             .index.flatMap { it.artist }

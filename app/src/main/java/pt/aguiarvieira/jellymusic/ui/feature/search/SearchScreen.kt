@@ -66,7 +66,10 @@ import pt.aguiarvieira.jellymusic.domain.playlist.PlaylistAddTarget
 import pt.aguiarvieira.jellymusic.ui.components.AddToPlaylistMenuItem
 import pt.aguiarvieira.jellymusic.ui.components.ArtworkImage
 import pt.aguiarvieira.jellymusic.ui.components.PlaylistArtwork
+import pt.aguiarvieira.jellymusic.ui.feature.info.ItemInfoMenuItem
+import pt.aguiarvieira.jellymusic.ui.feature.info.LocalItemInfo
 import pt.aguiarvieira.jellymusic.ui.feature.playlists.LocalAddToPlaylist
+import pt.aguiarvieira.jellymusic.domain.model.InfoTarget
 import pt.aguiarvieira.jellymusic.ui.components.SearchResultsSkeleton
 import pt.aguiarvieira.jellymusic.ui.components.TrackRow
 import pt.aguiarvieira.jellymusic.ui.components.bottomInset
@@ -279,6 +282,7 @@ private fun ResultsContent(
                         downloadStatus = playlistStatuses[playlist.id],
                         onDownload = { onDownloadPlaylist(playlist) },
                         onRemoveLocal = { onRemovePlaylist(playlist.id) },
+                        infoTarget = InfoTarget.of(playlist),
                     )
                 }
             }
@@ -313,6 +317,7 @@ private fun ResultsContent(
                         onRemoveLocal = { onRemoveAlbum(album.id) },
                         onSubtitleClick = album.artistId?.let { id -> { onArtistClick(id, album.artist.orEmpty()) } },
                         playlistTarget = PlaylistAddTarget.Album(album.id, album.name, album.artworkUrl),
+                        infoTarget = InfoTarget.of(album),
                     )
                 }
             }
@@ -375,12 +380,16 @@ private fun ResultRow(
     onSubtitleClick: (() -> Unit)? = null,
     /** What "Add to playlist" adds (albums and artists); null leaves the entry out. */
     playlistTarget: PlaylistAddTarget? = null,
+    /** What the info entry describes (albums and playlists); null leaves the entry out. */
+    infoTarget: InfoTarget? = null,
     /** Replaces the plain artwork image (playlists draw a cover mosaic). */
     artwork: (@Composable () -> Unit)? = null,
 ) {
     var menuOpen by remember { mutableStateOf(false) }
     val addToPlaylist = LocalAddToPlaylist.current?.takeIf { playlistTarget != null }
-    val hasMenu = onDownload != null || onRemoveLocal != null || onSubtitleClick != null || addToPlaylist != null
+    val showInfo = LocalItemInfo.current?.takeIf { infoTarget != null }
+    val hasMenu = onDownload != null || onRemoveLocal != null || onSubtitleClick != null || addToPlaylist != null ||
+        showInfo != null
     val canRemove = downloadStatus?.isComplete == true || downloadStatus?.inProgress == true
 
     Box(modifier) {
@@ -455,6 +464,12 @@ private fun ResultRow(
                             remove()
                         },
                     )
+                }
+            }
+            if (showInfo != null && infoTarget != null) {
+                ItemInfoMenuItem(infoTarget.kind) {
+                    menuOpen = false
+                    showInfo(infoTarget)
                 }
             }
         }

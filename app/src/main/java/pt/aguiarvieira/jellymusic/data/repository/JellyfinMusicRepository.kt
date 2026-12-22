@@ -8,6 +8,7 @@ import pt.aguiarvieira.jellymusic.domain.model.AlbumSort
 import pt.aguiarvieira.jellymusic.domain.model.Artist
 import pt.aguiarvieira.jellymusic.domain.model.ArtistInfo
 import pt.aguiarvieira.jellymusic.domain.model.BackendCapabilities
+import pt.aguiarvieira.jellymusic.domain.model.ItemDetails
 import pt.aguiarvieira.jellymusic.domain.model.ItemKind
 import pt.aguiarvieira.jellymusic.domain.model.LyricLine
 import pt.aguiarvieira.jellymusic.domain.model.Lyrics
@@ -16,6 +17,8 @@ import pt.aguiarvieira.jellymusic.domain.model.Playlist
 import pt.aguiarvieira.jellymusic.domain.model.SearchResults
 import pt.aguiarvieira.jellymusic.domain.model.Track
 import pt.aguiarvieira.jellymusic.domain.model.TrackAudioInfo
+import pt.aguiarvieira.jellymusic.domain.model.commonFolder
+import pt.aguiarvieira.jellymusic.domain.model.withFiles
 import pt.aguiarvieira.jellymusic.data.db.JellyMusicDatabase
 import pt.aguiarvieira.jellymusic.data.db.toAlbum
 import pt.aguiarvieira.jellymusic.data.db.toArtist
@@ -79,6 +82,14 @@ private const val MIX_LIMIT = 50
 
 private fun String.stripHtmlTags(): String =
     replace(Regex("<br\\s*/?>", RegexOption.IGNORE_CASE), "\n").replace(Regex("<[^>]+>"), "").trim()
+
+private val DETAIL_FIELDS = listOf(
+    ItemFields.MEDIA_SOURCES,
+    ItemFields.PATH,
+    ItemFields.GENRES,
+    ItemFields.STUDIOS,
+    ItemFields.DATE_CREATED,
+)
 
 @Singleton
 class JellyfinMusicRepository @Inject constructor(
@@ -279,6 +290,60 @@ class JellyfinMusicRepository @Inject constructor(
                 bitrateKbps = it.bitRate?.let { bps -> bps / 1000 },
                 channels = it.channels,
             )
+        }
+    }
+
+    override suspend fun getItemDetails(itemId: String, kind: ItemKind): Result<ItemDetails> = query { api ->
+        val uuid = UUID.fromString(itemId)
+        coroutineScope {
+            val files = async {
+                when (kind) {
+                    ItemKind.ALBUM -> ItemsApi(api).getItems(
+                        GetItemsRequest(
+                            parentId = uuid,
+                            includeItemTypes = listOf(BaseItemKind.AUDIO),
+                            fields = listOf(ItemFields.MEDIA_SOURCES),
+                        ),
+                    ).content.items
+                    ItemKind.PLAYLIST -> PlaylistsApi(api).getPlaylistItems(
+                        GetPlaylistItemsRequest(playlistId = uuid, fields = listOf(ItemFields.MEDIA_SOURCES)),
+                    ).content.items
+                    else -> emptyList()
+                }.map { it.toTrackFile(urlBuilder) }
+            }
+            val item = ItemsApi(api).getItems(
+                GetItemsRequest(ids = listOf(uuid), fields = DETAIL_FIELDS, enableUserData = true),
+            ).content.items.firstOrNull() ?: error("Not found on the server")
+            val details = item.toDetails()
+            when (kind) {
+                ItemKind.TRACK -> {
+                    val file = item.toTrackFile(urlBuilder)
+                    val track = ItemDetails.of(file.track)
+                    details.copy(
+                        artist = track.artist,
+                        albumArtist = track.albumArtist,
+                        album = track.album,
+                        discNumber = track.discNumber,
+                        trackNumber = track.trackNumber,
+                        durationMs = track.durationMs,
+                        audioInfo = track.audioInfo,
+                        trackGainDb = track.trackGainDb,
+                        sizeBytes = file.sizeBytes,
+                        path = file.path,
+                    )
+                }
+                ItemKind.ALBUM -> details.copy(
+                    artist = item.toAlbum(urlBuilder).artist,
+                    discCount = files.await().mapNotNull { it.track.discNumber }.distinct().size,
+                    path = item.path ?: commonFolder(files.await()),
+                    albumGainDb = item.normalizationGain,
+                    // Jellyfin doesn't count plays per album (see playedAlbums), so it would always say 0.
+                    playCount = null,
+                    lastPlayed = null,
+                ).withFiles(files.await())
+                ItemKind.PLAYLIST -> details.copy(playCount = null, lastPlayed = null).withFiles(files.await())
+                ItemKind.ARTIST -> throw UnsupportedOperationException("Artists have their own page")
+            }
         }
     }
 

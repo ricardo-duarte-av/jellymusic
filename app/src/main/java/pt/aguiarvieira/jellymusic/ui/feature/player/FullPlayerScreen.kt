@@ -39,6 +39,7 @@ import androidx.compose.material.icons.filled.Repeat
 import androidx.compose.material.icons.filled.RepeatOne
 import androidx.compose.material.icons.filled.Save
 import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.filled.Shuffle
 import androidx.compose.material.icons.filled.SkipNext
 import androidx.compose.material.icons.filled.SkipPrevious
@@ -95,6 +96,9 @@ import pt.aguiarvieira.jellymusic.ui.components.RatingButton
 import pt.aguiarvieira.jellymusic.ui.components.NOW_PLAYING_ART_KEY
 import pt.aguiarvieira.jellymusic.ui.components.nowPlayingContainerTransform
 import pt.aguiarvieira.jellymusic.ui.components.sharedElementArt
+import pt.aguiarvieira.jellymusic.ui.feature.info.LocalItemInfo
+import pt.aguiarvieira.jellymusic.domain.model.InfoTarget
+import pt.aguiarvieira.jellymusic.domain.model.ItemKind
 import pt.aguiarvieira.jellymusic.ui.theme.AlbumTheme
 import kotlin.math.abs
 
@@ -515,7 +519,19 @@ private fun NowPlayingBody(
                             enter = fadeIn() + expandVertically(),
                             exit = fadeOut() + shrinkVertically(),
                         ) {
-                            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                            // Tapping the quality/source lines opens the full track info.
+                            val showInfo = LocalItemInfo.current
+                            Column(
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                modifier = Modifier.clickableTo(
+                                    enabled = showInfo != null && state.trackId != null,
+                                    onClick = {
+                                        state.trackId?.let {
+                                            showInfo?.invoke(InfoTarget(it, ItemKind.TRACK, state.title, state.artworkUri))
+                                        }
+                                    },
+                                ),
+                            ) {
                                 // File quality: original details, "original → transcoded" when streaming
                                 // transcode is on, or just the transcoded format when playing a
                                 // downloaded transcoded file.
@@ -555,6 +571,13 @@ private fun NowPlayingBody(
                                             },
                                             style = MaterialTheme.typography.labelSmall,
                                             color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        )
+                                        Spacer(Modifier.width(6.dp))
+                                        Icon(
+                                            imageVector = Icons.Outlined.Info,
+                                            contentDescription = "Track info",
+                                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            modifier = Modifier.size(14.dp),
                                         )
                                     }
                                 }

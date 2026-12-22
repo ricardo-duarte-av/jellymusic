@@ -3,11 +3,17 @@ package pt.aguiarvieira.jellymusic.data.subsonic
 import pt.aguiarvieira.jellymusic.domain.model.Album
 import pt.aguiarvieira.jellymusic.domain.model.Artist
 import pt.aguiarvieira.jellymusic.domain.model.Folder
+import pt.aguiarvieira.jellymusic.domain.model.ItemDetails
 import pt.aguiarvieira.jellymusic.domain.model.LyricLine
 import pt.aguiarvieira.jellymusic.domain.model.Lyrics
 import pt.aguiarvieira.jellymusic.domain.model.Playlist
 import pt.aguiarvieira.jellymusic.domain.model.Track
 import pt.aguiarvieira.jellymusic.domain.model.TrackAudioInfo
+import pt.aguiarvieira.jellymusic.domain.model.TrackFile
+import pt.aguiarvieira.jellymusic.domain.model.commonFolder
+import pt.aguiarvieira.jellymusic.domain.model.withFiles
+import java.time.Instant
+import java.time.OffsetDateTime
 
 private const val MS_PER_SECOND = 1000L
 
@@ -89,10 +95,57 @@ internal class SubsonicMapper(
         return owner == null || me == null || owner.equals(me, ignoreCase = true)
     }
 
+    fun details(song: SongDto) = ItemDetails.of(track(song)).copy(
+        composer = song.displayComposer,
+        year = song.year?.takeIf { it > 0 },
+        genres = genreNames(song.genres, song.genre),
+        sizeBytes = song.size,
+        path = song.path,
+        albumGainDb = song.replayGain?.albumGain,
+        // Servers leave the count out for songs never played.
+        playCount = song.playCount ?: 0,
+        lastPlayed = song.played.toInstantOrNull(),
+        added = song.created.toInstantOrNull(),
+    )
+
+    fun details(dto: AlbumDto): ItemDetails {
+        val files = dto.song.map(::file)
+        return ItemDetails(
+            artist = album(dto).artist,
+            year = dto.year?.takeIf { it > 0 },
+            genres = genreNames(dto.genres, dto.genre),
+            labels = dto.recordLabels.mapNotNull { it.name },
+            discCount = dto.song.mapNotNull { it.discNumber }.distinct().size,
+            path = commonFolder(files),
+            albumGainDb = dto.song.firstNotNullOfOrNull { it.replayGain?.albumGain },
+            playCount = dto.playCount ?: 0,
+            lastPlayed = dto.played.toInstantOrNull(),
+            added = dto.created.toInstantOrNull(),
+        ).withFiles(files)
+    }
+
+    fun details(dto: PlaylistDto) = ItemDetails(
+        owner = dto.owner,
+        isPublic = dto.public,
+        comment = dto.comment,
+        added = dto.created.toInstantOrNull(),
+        changed = dto.changed.toInstantOrNull(),
+    ).withFiles(dto.entry.map(::file))
+
+    private fun file(song: SongDto) = TrackFile(track(song), song.size, song.path)
+
+    /** OpenSubsonic's genre list, or plain Subsonic's single genre. */
+    private fun genreNames(genres: List<NamedDto>, genre: String?): List<String> =
+        genres.mapNotNull { it.name }.ifEmpty { listOfNotNull(genre) }
+
     fun folder(dto: SongDto) = Folder(id = dto.id, name = dto.title.orEmpty(), artworkUrl = art(dto.coverArt))
 
     fun folder(dto: ArtistDto) = Folder(id = dto.id, name = dto.name, artworkUrl = art(dto.coverArt))
 }
+
+/** An ISO time with a zone, or null when missing or in some other shape. */
+private fun String?.toInstantOrNull(): Instant? =
+    this?.let { runCatching { OffsetDateTime.parse(it).toInstant() }.getOrNull() }
 
 /**
  * Picks the best of a song's structured lyrics: synchronized when there are any, else the first

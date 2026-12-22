@@ -20,6 +20,7 @@ import pt.aguiarvieira.jellymusic.domain.model.ArtistInfo
 import pt.aguiarvieira.jellymusic.domain.model.BackendCapabilities
 import pt.aguiarvieira.jellymusic.domain.model.Folder
 import pt.aguiarvieira.jellymusic.domain.model.FolderContents
+import pt.aguiarvieira.jellymusic.domain.model.ItemDetails
 import pt.aguiarvieira.jellymusic.domain.model.ItemKind
 import pt.aguiarvieira.jellymusic.domain.model.Lyrics
 import pt.aguiarvieira.jellymusic.domain.model.Playlist
@@ -94,6 +95,9 @@ class RoutingMusicRepository @Inject constructor(
 
     override suspend fun getTrackAudioInfo(trackId: String): Result<TrackAudioInfo?> =
         current.getTrackAudioInfo(trackId)
+
+    override suspend fun getItemDetails(itemId: String, kind: ItemKind): Result<ItemDetails> =
+        current.getItemDetails(itemId, kind)
 
     override suspend fun getLyrics(trackId: String): Result<Lyrics?> = current.getLyrics(trackId)
 

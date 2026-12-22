@@ -111,7 +111,11 @@ import pt.aguiarvieira.jellymusic.domain.model.QueueSource
 import pt.aguiarvieira.jellymusic.domain.model.QueueSourceType
 import pt.aguiarvieira.jellymusic.ui.feature.player.MiniPlayer
 import pt.aguiarvieira.jellymusic.ui.feature.player.PlaybackViewModel
+import pt.aguiarvieira.jellymusic.ui.feature.info.ItemInfoButton
+import pt.aguiarvieira.jellymusic.ui.feature.info.LocalItemInfo
 import pt.aguiarvieira.jellymusic.ui.feature.playlists.LocalAddToPlaylist
+import pt.aguiarvieira.jellymusic.domain.model.InfoTarget
+import pt.aguiarvieira.jellymusic.domain.model.ItemKind
 import pt.aguiarvieira.jellymusic.ui.components.CoverCollage
 import pt.aguiarvieira.jellymusic.domain.playlist.collageCovers
 import pt.aguiarvieira.jellymusic.ui.theme.AlbumTheme
@@ -202,6 +206,7 @@ fun AlbumDetailScreen(
                 actions = {
                     if (capabilities.ratings) RatingButton(rating = rating, onRate = viewModel::setRating)
                     FavoriteToggleButton(favorite = isFavorite, onToggle = { viewModel.toggleFavorite() })
+                    ItemInfoButton(InfoTarget(viewModel.albumId, ItemKind.ALBUM, viewModel.title, heroArt))
                     IconButton(onClick = onOpenSettings) {
                         Icon(Icons.Filled.Settings, contentDescription = "Settings")
                     }
@@ -575,7 +580,7 @@ private fun TrackCard(
     var menuOpen by remember { mutableStateOf(false) }
     val hasMenu = trackHasMenu(
         track, onToggleFavorite, onDownload, onRemoveLocal, null, onGoToArtist,
-        extraActions = LocalAddToPlaylist.current != null,
+        extraActions = LocalItemInfo.current != null || LocalAddToPlaylist.current != null,
     )
 
     // The playing track wears the album's tertiary accent (AlbumTheme derives it from the cover), so
@@ -774,6 +779,9 @@ fun PlaylistDetailScreen(
         onGoToAlbum = { t -> t.albumId?.let { onAlbumClick(it, t.album.orEmpty(), t.artworkUrl) } },
         onGoToArtist = { t -> t.artistId?.let { onArtistClick(it, t.artist.orEmpty()) } },
         onRemoveFromPlaylist = if (canEdit) viewModel::removeAt else null,
+        infoTarget = InfoTarget(
+            viewModel.playlistId, ItemKind.PLAYLIST, viewModel.title, viewModel.heroArtworkUrl ?: heroCovers.firstOrNull(),
+        ),
     )
 }
 
@@ -809,6 +817,8 @@ private fun TrackListDetail(
     onGoToArtist: ((Track) -> Unit)? = null,
     /** Removes the song at the given position (playlists the server lets you edit). */
     onRemoveFromPlaylist: ((Int) -> Unit)? = null,
+    /** What the top bar's info button describes; null hides it. */
+    infoTarget: InfoTarget? = null,
 ) {
     // Same treatment as the album viewer: seed the M3 scheme off the cover shown at the top of this
     // list, so Play/Shuffle and the track cards match the artwork when album colour is enabled.
@@ -822,6 +832,7 @@ private fun TrackListDetail(
                 onOpenSettings = onOpenSettings,
                 favorite = favorite,
                 onToggleFavorite = onToggleFavorite,
+                infoTarget = infoTarget,
             )
         },
         bottomBar = { MiniPlayer(onExpand = onExpandPlayer) },
@@ -1095,6 +1106,7 @@ private fun DetailTopBar(
     onOpenSettings: () -> Unit,
     favorite: Boolean? = null,
     onToggleFavorite: (Boolean) -> Unit = {},
+    infoTarget: InfoTarget? = null,
 ) {
     TopAppBar(
         title = { Text(title, style = MaterialTheme.typography.titleLarge) },
@@ -1105,6 +1117,7 @@ private fun DetailTopBar(
         },
         actions = {
             favorite?.let { FavoriteToggleButton(favorite = it, onToggle = onToggleFavorite) }
+            infoTarget?.let { ItemInfoButton(it) }
             IconButton(onClick = onOpenSettings) {
                 Icon(Icons.Filled.Settings, contentDescription = "Settings")
             }

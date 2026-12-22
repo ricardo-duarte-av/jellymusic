@@ -12,6 +12,10 @@ data class SubsonicErrorDto(val code: Int = 0, val message: String? = null)
 @Serializable
 data class ArtistRefDto(val id: String? = null, val name: String? = null)
 
+/** OpenSubsonic genres and record labels: objects holding just a name. */
+@Serializable
+data class NamedDto(val name: String? = null)
+
 @Serializable
 data class ReplayGainDto(
     val trackGain: Float? = null,
@@ -51,6 +55,16 @@ data class SongDto(
     val replayGain: ReplayGainDto? = null,
     val isDir: Boolean = false,
     val parent: String? = null,
+    val path: String? = null,
+    /** Bytes. */
+    val size: Long? = null,
+    val genre: String? = null,
+    val genres: List<NamedDto> = emptyList(),
+    val displayComposer: String? = null,
+    val playCount: Long? = null,
+    /** ISO times: last played, and added to the server. */
+    val played: String? = null,
+    val created: String? = null,
 )
 
 @Serializable
@@ -66,6 +80,12 @@ data class AlbumDto(
     val year: Int? = null,
     val starred: String? = null,
     val userRating: Int? = null,
+    val genre: String? = null,
+    val genres: List<NamedDto> = emptyList(),
+    val recordLabels: List<NamedDto> = emptyList(),
+    val playCount: Long? = null,
+    val played: String? = null,
+    val created: String? = null,
     val song: List<SongDto> = emptyList(),
 )
 
@@ -105,6 +125,8 @@ data class PlaylistDto(
     val owner: String? = null,
     /** ISO time of the last edit (Gonic bumps it on every change). */
     val changed: String? = null,
+    val created: String? = null,
+    val comment: String? = null,
 )
 
 @Serializable

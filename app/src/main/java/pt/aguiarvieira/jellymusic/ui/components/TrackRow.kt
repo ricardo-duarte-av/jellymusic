@@ -45,7 +45,11 @@ import androidx.compose.ui.unit.dp
 import pt.aguiarvieira.jellymusic.domain.model.Track
 import pt.aguiarvieira.jellymusic.domain.model.TrackDownloadStatus
 import pt.aguiarvieira.jellymusic.domain.playlist.PlaylistAddTarget
+import pt.aguiarvieira.jellymusic.ui.feature.info.ItemInfoMenuItem
+import pt.aguiarvieira.jellymusic.ui.feature.info.LocalItemInfo
 import pt.aguiarvieira.jellymusic.ui.feature.playlists.LocalAddToPlaylist
+import pt.aguiarvieira.jellymusic.domain.model.InfoTarget
+import pt.aguiarvieira.jellymusic.domain.model.ItemKind
 import pt.aguiarvieira.jellymusic.ui.feature.downloads.TrackDownloadBar
 import pt.aguiarvieira.jellymusic.ui.feature.downloads.TrackDownloadIndicator
 
@@ -83,7 +87,7 @@ fun TrackRow(
     var menuOpen by remember { mutableStateOf(false) }
     val hasMenu = trackHasMenu(
         track, onToggleFavorite, onDownload, onRemoveLocal, onGoToAlbum, onGoToArtist,
-        extraActions = LocalAddToPlaylist.current != null || onRemoveFromPlaylist != null,
+        extraActions = LocalItemInfo.current != null || LocalAddToPlaylist.current != null || onRemoveFromPlaylist != null,
     )
     // The playing track, wherever it's listed, shows equaliser bars in its leading slot.
     val nowPlaying = LocalNowPlaying.current
@@ -206,14 +210,14 @@ internal fun trackHasMenu(
     onRemoveLocal: (() -> Unit)?,
     onGoToAlbum: ((Track) -> Unit)?,
     onGoToArtist: ((Track) -> Unit)?,
-    /** Entries that don't depend on the track itself (add to / remove from playlist). */
+    /** Entries that don't depend on the track itself (track info, add to / remove from playlist). */
     extraActions: Boolean = false,
 ): Boolean = extraActions || onDownload != null || onRemoveLocal != null || onToggleFavorite != null ||
     (onGoToAlbum != null && track.albumId != null) || (onGoToArtist != null && track.artistId != null)
 
 /**
  * A track's long-press menu, shared by list rows and album track cards: go to album / artist (each
- * only when navigable), favourite, add to / remove from playlist, download, remove local.
+ * only when navigable), favourite, add to / remove from playlist, download, remove local, track info.
  */
 @Composable
 internal fun TrackMenu(
@@ -230,6 +234,7 @@ internal fun TrackMenu(
 ) {
     val canRemove = downloadStatus?.isComplete == true || downloadStatus?.isActive == true
     val addToPlaylist = LocalAddToPlaylist.current
+    val showInfo = LocalItemInfo.current
     DropdownMenu(expanded = expanded, onDismissRequest = onDismiss) {
         if (onGoToAlbum != null && track.albumId != null) {
             TrackMenuItem("Go to album", Icons.Filled.Album, onDismiss) { onGoToAlbum(track) }
@@ -256,6 +261,12 @@ internal fun TrackMenu(
         onDownload?.let { TrackMenuItem("Download", Icons.Filled.Save, onDismiss, it) }
         if (canRemove) {
             onRemoveLocal?.let { TrackMenuItem("Remove local", Icons.Filled.Delete, onDismiss, it) }
+        }
+        showInfo?.let { open ->
+            ItemInfoMenuItem(ItemKind.TRACK) {
+                onDismiss()
+                open(InfoTarget.of(track))
+            }
         }
     }
 }
