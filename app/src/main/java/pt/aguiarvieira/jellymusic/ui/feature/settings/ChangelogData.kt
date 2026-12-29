@@ -16,6 +16,14 @@ data class ChangelogVersion(
 /** Newest first. Unreleased (version = null) always on top. */
 val CHANGELOG: List<ChangelogVersion> = listOf(
     ChangelogVersion(
+        version = "0.1.119",
+        date = "29/12/2026",
+        changes = listOf(
+            "Album colours now fade in once a page has finished opening, instead of switching " +
+                "mid-animation with a stutter. Changing tracks in the player fades its colours too.",
+        ),
+    ),
+    ChangelogVersion(
         version = "0.1.118",
         date = "29/12/2026",
         changes = listOf(
