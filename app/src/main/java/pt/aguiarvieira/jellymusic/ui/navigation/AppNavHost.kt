@@ -1,6 +1,8 @@
 package pt.aguiarvieira.jellymusic.ui.navigation
 
 import androidx.compose.animation.ExperimentalSharedTransitionApi
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.SharedTransitionLayout
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -14,10 +16,12 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import pt.aguiarvieira.jellymusic.domain.model.QueueSource
 import pt.aguiarvieira.jellymusic.domain.model.QueueSourceType
+import androidx.navigation.NavBackStackEntry
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
+import pt.aguiarvieira.jellymusic.ui.components.ContainerOrigin
 import pt.aguiarvieira.jellymusic.ui.components.LocalNavAnimatedVisibilityScope
 import pt.aguiarvieira.jellymusic.ui.components.LocalNowPlaying
 import pt.aguiarvieira.jellymusic.ui.components.LocalPlaylistCollages
@@ -58,6 +62,21 @@ fun AppNavHost(
             .distinctUntilChanged()
     }.collectAsStateWithLifecycle(initialValue = NowPlaying())
 
+    // Back stack entries that grew out of a tapped surface (album/playlist card, mini player): they
+    // open and close as a container transform, with the screens held still. Anything else — the same
+    // album opened from a search row, the player opened from the notification — crossfades.
+    val containerEntries = remember { HashSet<String>() }
+    fun NavBackStackEntry.isContainer() = id in containerEntries
+
+    // Every navigation goes through here: single-top, so a rapid double-tap (or re-entering a
+    // destination that's already on top) collapses onto the existing entry instead of stacking a
+    // duplicate — the source of the "back lands on the same album several times" behaviour.
+    val navigateTo: (Any) -> Unit = { route ->
+        val fromContainer = ContainerOrigin.consume()
+        navController.navigate(route) { launchSingleTop = true }
+        if (fromContainer) navController.currentBackStackEntry?.id?.let(containerEntries::add)
+    }
+
     // One SharedTransitionLayout around the whole graph; each destination provides its own
     // AnimatedContentScope below, letting the album cover morph between grid and viewer.
     SharedTransitionLayout {
@@ -73,13 +92,23 @@ fun AppNavHost(
     NavHost(
         navController = navController,
         startDestination = if (startAtHome) Routes.Home else Routes.ConnectServer,
-        // Plain crossfade between destinations so the shared album cover is the only thing that
-        // moves; the default scale/slide made the album grid appear to shrink behind the morphing
-        // cover. Destinations that want something different (e.g. Player's slide) still override.
-        enterTransition = { fadeIn() },
-        exitTransition = { fadeOut() },
-        popEnterTransition = { fadeIn() },
-        popExitTransition = { fadeOut() },
+        // Material's container transform: going into (and back out of) a screen that grew out of a
+        // card, the screens themselves stay still and the old one stays until the container has
+        // settled, so the growing/shrinking container is the only thing that moves. The back
+        // gesture seeks the same transition, so the screen shrinks into its card under the finger.
+        // Everywhere else, a plain crossfade, so shared covers are the only thing that moves.
+        enterTransition = { if (targetState.isContainer()) EnterTransition.None else fadeIn() },
+        exitTransition = {
+            if (targetState.isContainer()) ExitTransition.KeepUntilTransitionsFinished else fadeOut()
+        },
+        popEnterTransition = { if (initialState.isContainer()) EnterTransition.None else fadeIn() },
+        popExitTransition = {
+            if (initialState.isContainer()) ExitTransition.KeepUntilTransitionsFinished else fadeOut()
+        },
+        predictivePopEnterTransition = { if (initialState.isContainer()) EnterTransition.None else fadeIn() },
+        predictivePopExitTransition = {
+            if (initialState.isContainer()) ExitTransition.KeepUntilTransitionsFinished else fadeOut()
+        },
     ) {
         composable<Routes.ConnectServer> {
             ConnectServerScreen(
@@ -112,14 +141,14 @@ fun AppNavHost(
         composable<Routes.Home> {
             CompositionLocalProvider(LocalNavAnimatedVisibilityScope provides this) {
                 BrowseShell(
-                    onAlbumClick = { id, name, art -> navController.navigateSingleTop(Routes.AlbumDetail(id, name, art)) },
-                    onArtistClick = { id, name, art -> navController.navigateSingleTop(Routes.ArtistDetail(id, name, art)) },
-                    onPlaylistClick = { id, name, art -> navController.navigateSingleTop(Routes.PlaylistDetail(id, name, art)) },
-                    onFolderClick = { id, name -> navController.navigateSingleTop(Routes.FolderDetail(id, name)) },
-                    onExpandPlayer = { navController.navigateSingleTop(Routes.Player) },
-                    onOpenSettings = { navController.navigateSingleTop(Routes.Settings) },
-                    onOpenSearch = { navController.navigateSingleTop(Routes.Search) },
-                    onManagePlaylists = { navController.navigateSingleTop(Routes.ManagePlaylists) },
+                    onAlbumClick = { id, name, art -> navigateTo(Routes.AlbumDetail(id, name, art)) },
+                    onArtistClick = { id, name, art -> navigateTo(Routes.ArtistDetail(id, name, art)) },
+                    onPlaylistClick = { id, name, art -> navigateTo(Routes.PlaylistDetail(id, name, art)) },
+                    onFolderClick = { id, name -> navigateTo(Routes.FolderDetail(id, name)) },
+                    onExpandPlayer = { navigateTo(Routes.Player) },
+                    onOpenSettings = { navigateTo(Routes.Settings) },
+                    onOpenSearch = { navigateTo(Routes.Search) },
+                    onManagePlaylists = { navigateTo(Routes.ManagePlaylists) },
                 )
             }
         }
@@ -128,10 +157,10 @@ fun AppNavHost(
             CompositionLocalProvider(LocalNavAnimatedVisibilityScope provides this) {
                 SearchScreen(
                     onBack = { navController.popBackStack() },
-                    onAlbumClick = { id, name, art -> navController.navigateSingleTop(Routes.AlbumDetail(id, name, art)) },
-                    onArtistClick = { id, name -> navController.navigateSingleTop(Routes.ArtistDetail(id, name)) },
-                    onPlaylistClick = { id, name -> navController.navigateSingleTop(Routes.PlaylistDetail(id, name)) },
-                    onExpandPlayer = { navController.navigateSingleTop(Routes.Player) },
+                    onAlbumClick = { id, name, art -> navigateTo(Routes.AlbumDetail(id, name, art)) },
+                    onArtistClick = { id, name -> navigateTo(Routes.ArtistDetail(id, name)) },
+                    onPlaylistClick = { id, name -> navigateTo(Routes.PlaylistDetail(id, name)) },
+                    onExpandPlayer = { navigateTo(Routes.Player) },
                 )
             }
         }
@@ -140,9 +169,9 @@ fun AppNavHost(
             CompositionLocalProvider(LocalNavAnimatedVisibilityScope provides this) {
                 AlbumDetailScreen(
                     onBack = { navController.popBackStack() },
-                    onArtistClick = { id, name -> navController.navigateSingleTop(Routes.ArtistDetail(id, name)) },
-                    onExpandPlayer = { navController.navigateSingleTop(Routes.Player) },
-                    onOpenSettings = { navController.navigateSingleTop(Routes.Settings) },
+                    onArtistClick = { id, name -> navigateTo(Routes.ArtistDetail(id, name)) },
+                    onExpandPlayer = { navigateTo(Routes.Player) },
+                    onOpenSettings = { navigateTo(Routes.Settings) },
                 )
             }
         }
@@ -151,10 +180,10 @@ fun AppNavHost(
             CompositionLocalProvider(LocalNavAnimatedVisibilityScope provides this) {
                 ArtistDetailScreen(
                     onBack = { navController.popBackStack() },
-                    onAlbumClick = { id, name, art -> navController.navigateSingleTop(Routes.AlbumDetail(id, name, art)) },
+                    onAlbumClick = { id, name, art -> navigateTo(Routes.AlbumDetail(id, name, art)) },
                     onArtistClick = { id, name, art -> navController.navigate(Routes.ArtistDetail(id, name, art)) },
-                    onExpandPlayer = { navController.navigateSingleTop(Routes.Player) },
-                    onOpenSettings = { navController.navigateSingleTop(Routes.Settings) },
+                    onExpandPlayer = { navigateTo(Routes.Player) },
+                    onOpenSettings = { navigateTo(Routes.Settings) },
                 )
             }
         }
@@ -163,10 +192,10 @@ fun AppNavHost(
             CompositionLocalProvider(LocalNavAnimatedVisibilityScope provides this) {
                 PlaylistDetailScreen(
                     onBack = { navController.popBackStack() },
-                    onAlbumClick = { id, name, art -> navController.navigateSingleTop(Routes.AlbumDetail(id, name, art)) },
-                    onArtistClick = { id, name -> navController.navigateSingleTop(Routes.ArtistDetail(id, name)) },
-                    onExpandPlayer = { navController.navigateSingleTop(Routes.Player) },
-                    onOpenSettings = { navController.navigateSingleTop(Routes.Settings) },
+                    onAlbumClick = { id, name, art -> navigateTo(Routes.AlbumDetail(id, name, art)) },
+                    onArtistClick = { id, name -> navigateTo(Routes.ArtistDetail(id, name)) },
+                    onExpandPlayer = { navigateTo(Routes.Player) },
+                    onOpenSettings = { navigateTo(Routes.Settings) },
                 )
             }
         }
@@ -175,9 +204,9 @@ fun AppNavHost(
             FolderScreen(
                 onBack = { navController.popBackStack() },
                 onOpenFolder = { id, name -> navController.navigate(Routes.FolderDetail(id, name)) },
-                onAlbumClick = { id, name, art -> navController.navigateSingleTop(Routes.AlbumDetail(id, name, art)) },
-                onArtistClick = { id, name -> navController.navigateSingleTop(Routes.ArtistDetail(id, name)) },
-                onExpandPlayer = { navController.navigateSingleTop(Routes.Player) },
+                onAlbumClick = { id, name, art -> navigateTo(Routes.AlbumDetail(id, name, art)) },
+                onArtistClick = { id, name -> navigateTo(Routes.ArtistDetail(id, name)) },
+                onExpandPlayer = { navigateTo(Routes.Player) },
             )
         }
 
@@ -187,10 +216,10 @@ fun AppNavHost(
             CompositionLocalProvider(LocalNavAnimatedVisibilityScope provides this) {
                 FullPlayerScreen(
                     onCollapse = { navController.popBackStack() },
-                    onOpenSettings = { navController.navigateSingleTop(Routes.Settings) },
-                    onNavigateToAlbum = { id, name, art -> navController.navigateSingleTop(Routes.AlbumDetail(id, name, art)) },
-                    onNavigateToArtist = { id, name -> navController.navigateSingleTop(Routes.ArtistDetail(id, name)) },
-                    onNavigateToSource = { source -> source.route()?.let { navController.navigateSingleTop(it) } },
+                    onOpenSettings = { navigateTo(Routes.Settings) },
+                    onNavigateToAlbum = { id, name, art -> navigateTo(Routes.AlbumDetail(id, name, art)) },
+                    onNavigateToArtist = { id, name -> navigateTo(Routes.ArtistDetail(id, name)) },
+                    onNavigateToSource = { source -> source.route()?.let { navigateTo(it) } },
                 )
             }
         }
@@ -198,9 +227,9 @@ fun AppNavHost(
         composable<Routes.Settings> {
             SettingsScreen(
                 onBack = { navController.popBackStack() },
-                onOpenDownloads = { navController.navigateSingleTop(Routes.Downloads) },
-                onOpenChangelog = { navController.navigateSingleTop(Routes.Changelog) },
-                onOpenAbout = { navController.navigateSingleTop(Routes.About) },
+                onOpenDownloads = { navigateTo(Routes.Downloads) },
+                onOpenChangelog = { navigateTo(Routes.Changelog) },
+                onOpenAbout = { navigateTo(Routes.About) },
             )
         }
 
@@ -208,9 +237,9 @@ fun AppNavHost(
             CompositionLocalProvider(LocalNavAnimatedVisibilityScope provides this) {
                 DownloadsScreen(
                     onBack = { navController.popBackStack() },
-                    onAlbumClick = { id, name, art -> navController.navigateSingleTop(Routes.AlbumDetail(id, name, art)) },
-                    onPlaylistClick = { id, name -> navController.navigateSingleTop(Routes.PlaylistDetail(id, name)) },
-                    onExpandPlayer = { navController.navigateSingleTop(Routes.Player) },
+                    onAlbumClick = { id, name, art -> navigateTo(Routes.AlbumDetail(id, name, art)) },
+                    onPlaylistClick = { id, name -> navigateTo(Routes.PlaylistDetail(id, name)) },
+                    onExpandPlayer = { navigateTo(Routes.Player) },
                 )
             }
         }
@@ -226,7 +255,7 @@ fun AppNavHost(
         composable<Routes.ManagePlaylists> {
             ManagePlaylistsScreen(
                 onBack = { navController.popBackStack() },
-                onPlaylistClick = { id, name -> navController.navigateSingleTop(Routes.PlaylistDetail(id, name)) },
+                onPlaylistClick = { id, name -> navigateTo(Routes.PlaylistDetail(id, name)) },
             )
         }
     }
@@ -243,13 +272,4 @@ private fun QueueSource.route(): Any? = when (type) {
     QueueSourceType.ARTIST -> Routes.ArtistDetail(id, name)
     QueueSourceType.FOLDER -> Routes.FolderDetail(id, name)
     QueueSourceType.RADIO -> null
-}
-
-/**
- * Navigates with [launchSingleTop] so a rapid double-tap (or re-entering a destination that's
- * already on top) collapses onto the existing entry instead of stacking a duplicate — the source of
- * the "back lands on the same album several times" behaviour.
- */
-private fun NavHostController.navigateSingleTop(route: Any) {
-    navigate(route) { launchSingleTop = true }
 }

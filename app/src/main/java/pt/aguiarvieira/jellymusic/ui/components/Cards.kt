@@ -78,7 +78,10 @@ fun AlbumCard(
                 // Stable handle for the screenshot instrumentation test to open an album.
                 .testTag("albumCard")
                 .combinedClickable(
-                    onClick = onClick,
+                    onClick = {
+                        ContainerOrigin.mark()
+                        onClick()
+                    },
                     onLongClick = if (hasMenu) ({ menuOpen = true }) else null,
                 ),
         ) {
@@ -279,8 +282,13 @@ fun PlaylistCard(
             modifier = modifier
                 .testTag("playlistCard")
                 .padding(6.dp)
+                // Whole-card container transform into the playlist screen (cover shares separately).
+                .playlistContainerTransform(playlist.id)
                 .combinedClickable(
-                    onClick = onClick,
+                    onClick = {
+                        ContainerOrigin.mark()
+                        onClick()
+                    },
                     onLongClick = if (hasMenu) ({ menuOpen = true }) else null,
                 ),
         ) {

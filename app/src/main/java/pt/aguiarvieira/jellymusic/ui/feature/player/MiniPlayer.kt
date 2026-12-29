@@ -43,6 +43,7 @@ import kotlinx.coroutines.flow.StateFlow
 import pt.aguiarvieira.jellymusic.playback.PlaybackProgress
 import pt.aguiarvieira.jellymusic.ui.components.ArtworkImage
 import pt.aguiarvieira.jellymusic.ui.components.NOW_PLAYING_ART_KEY
+import pt.aguiarvieira.jellymusic.ui.components.ContainerOrigin
 import pt.aguiarvieira.jellymusic.ui.components.nowPlayingContainerTransform
 import pt.aguiarvieira.jellymusic.ui.components.sharedElementArt
 import pt.aguiarvieira.jellymusic.ui.theme.AlbumTheme
@@ -78,7 +79,6 @@ fun MiniPlayer(
         Column(
             modifier
                 .fillMaxWidth()
-                .then(if (sharedNowPlaying) Modifier.nowPlayingContainerTransform() else Modifier)
                 .onSizeChanged { widthPx = it.width }
                 .offset { IntOffset(offsetX.value.roundToInt(), 0) }
                 // Fade out as it slides so the swipe reads as a dismissal.
@@ -112,7 +112,9 @@ fun MiniPlayer(
                 // gesture navigation (no button bar) the play/pause sits right on the screen edge.
                 .padding(horizontal = 12.dp)
                 .padding(bottom = 8.dp)
-                .navigationBarsPadding(),
+                .navigationBarsPadding()
+                // The visible bar (not its padded slot) is what grows into the full player.
+                .then(if (sharedNowPlaying) Modifier.nowPlayingContainerTransform() else Modifier),
             shape = MaterialTheme.shapes.large,
             tonalElevation = 3.dp,
             shadowElevation = 6.dp,
@@ -124,7 +126,10 @@ fun MiniPlayer(
                     .fillMaxWidth()
                     // Stable handle for the screenshot test to expand into the full player.
                     .testTag("miniPlayer")
-                    .clickable(onClick = onExpand)
+                    .clickable {
+                        if (sharedNowPlaying) ContainerOrigin.mark()
+                        onExpand()
+                    }
                     .padding(8.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {

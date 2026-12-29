@@ -86,7 +86,8 @@ import pt.aguiarvieira.jellymusic.ui.components.playlistArtSharedKey
 import pt.aguiarvieira.jellymusic.ui.components.LocalPlaylistCollages
 import pt.aguiarvieira.jellymusic.domain.playlist.PlaylistCollageLoader
 import kotlinx.coroutines.flow.MutableStateFlow
-import pt.aguiarvieira.jellymusic.ui.components.fastExitFade
+import pt.aguiarvieira.jellymusic.ui.components.containerChrome
+import pt.aguiarvieira.jellymusic.ui.components.playlistContainerTransform
 import pt.aguiarvieira.jellymusic.ui.components.sharedElementArt
 import pt.aguiarvieira.jellymusic.ui.components.FavoriteMarker
 import pt.aguiarvieira.jellymusic.ui.components.FavoriteToggleButton
@@ -192,11 +193,10 @@ fun AlbumDetailScreen(
         contentColor = MaterialTheme.colorScheme.onSurface,
         // (1) No album name in the header — keeps space for the Settings action.
         topBar = {
-            // Scaffold chrome, so it's not in the container transform's overlay — predictive back
-            // would otherwise scale this opaque bar down as a lingering frame like the old backdrop.
-            // fastExitFade clears it as the gesture starts, matching the body.
+            // Scaffold chrome, outside the container transform: it fades in over the growing body
+            // and clears the moment the screen starts leaving. See containerChrome.
             TopAppBar(
-                modifier = Modifier.fastExitFade(),
+                modifier = Modifier.containerChrome(),
                 title = {},
                 navigationIcon = {
                     IconButton(onClick = onBack) {
@@ -219,13 +219,11 @@ fun AlbumDetailScreen(
     ) { padding ->
         // Container transform scoped to the album body: it grows out of the tapped grid card (and
         // back) while the top bar and mini player — Scaffold chrome outside it — stay put.
-        Box(modifier = Modifier.fillMaxSize().albumContainerTransform(viewModel.albumId)) {
-            // The list backdrop (the surface seen behind/between the track and disc cards) lives as a
-            // child *inside* the container transform. fastExitFade clears it fast the moment a back
-            // gesture/button starts (real-time, not tied to the seeked-and-disposed exit spec) so it
-            // no longer lingers and get cut when the cover lands — revealing the browse grid beneath
-            // as the cover and cards morph into the card. Full-size, behind the scaffold chrome too.
-            Box(modifier = Modifier.fillMaxSize().fastExitFade().background(MaterialTheme.colorScheme.surface))
+        Box(modifier = Modifier.fillMaxSize().albumContainerTransform(viewModel.albumId, fullScreen = true)) {
+            // The list backdrop (the surface seen behind/between the track and disc cards) is part of
+            // the container: it grows out of the card and shrinks back into it, crossfading with it.
+            // Full-size, behind the scaffold chrome too.
+            Box(modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface))
             PullToRefreshBox(
                 isRefreshing = isRefreshing,
                 onRefresh = viewModel::refresh,
@@ -757,6 +755,7 @@ fun PlaylistDetailScreen(
         title = viewModel.title,
         heroCovers = heroCovers,
         heroSharedKey = playlistArtSharedKey(viewModel.playlistId),
+        containerModifier = Modifier.playlistContainerTransform(viewModel.playlistId, fullScreen = true),
         tracksState = tracks,
         isRefreshing = isRefreshing,
         onRefresh = viewModel::refresh,
@@ -793,6 +792,8 @@ private fun TrackListDetail(
     heroCovers: List<String>,
     /** Shared-element key tying the hero to the card it was opened from. */
     heroSharedKey: Any,
+    /** The body's half of the card ↔ screen container transform. */
+    containerModifier: Modifier,
     tracksState: ContentState<List<Track>>,
     isRefreshing: Boolean,
     onRefresh: () -> Unit,
@@ -825,6 +826,11 @@ private fun TrackListDetail(
     val heroArt = (tracksState as? ContentState.Data)?.value?.firstOrNull()?.artworkUrl
     AlbumTheme(artworkUrl = heroArt) {
     Scaffold(
+        // Transparent, with the surface drawn inside the container transform below instead, so the
+        // body is what grows out of the tapped card. (Same as the album screen; contentColor must
+        // then be explicit, or it falls back to the ambient black.)
+        containerColor = Color.Transparent,
+        contentColor = MaterialTheme.colorScheme.onSurface,
         topBar = {
             DetailTopBar(
                 title = title,
@@ -833,10 +839,13 @@ private fun TrackListDetail(
                 favorite = favorite,
                 onToggleFavorite = onToggleFavorite,
                 infoTarget = infoTarget,
+                modifier = Modifier.containerChrome(),
             )
         },
         bottomBar = { MiniPlayer(onExpand = onExpandPlayer) },
     ) { padding ->
+        Box(modifier = Modifier.fillMaxSize().then(containerModifier)) {
+        Box(modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface))
         PullToRefreshBox(
             isRefreshing = isRefreshing,
             onRefresh = onRefresh,
@@ -941,6 +950,7 @@ private fun TrackListDetail(
                     }
                 }
             }
+        }
         }
     }
     }
@@ -1107,8 +1117,10 @@ private fun DetailTopBar(
     favorite: Boolean? = null,
     onToggleFavorite: (Boolean) -> Unit = {},
     infoTarget: InfoTarget? = null,
+    modifier: Modifier = Modifier,
 ) {
     TopAppBar(
+        modifier = modifier,
         title = { Text(title, style = MaterialTheme.typography.titleLarge) },
         navigationIcon = {
             IconButton(onClick = onBack) {

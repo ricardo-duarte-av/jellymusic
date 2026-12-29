@@ -16,6 +16,16 @@ data class ChangelogVersion(
 /** Newest first. Unreleased (version = null) always on top. */
 val CHANGELOG: List<ChangelogVersion> = listOf(
     ChangelogVersion(
+        version = "0.1.118",
+        date = "29/12/2026",
+        changes = listOf(
+            "Album and playlist cards now grow into their page, and the page shrinks back into the " +
+                "card when you go back, following the back gesture as you swipe. The mini player " +
+                "does the same with the full player. The library stays still underneath instead of " +
+                "fading, and the corners morph from the card's to the screen's.",
+        ),
+    ),
+    ChangelogVersion(
         version = "0.1.117",
         date = "22/12/2026",
         changes = listOf(

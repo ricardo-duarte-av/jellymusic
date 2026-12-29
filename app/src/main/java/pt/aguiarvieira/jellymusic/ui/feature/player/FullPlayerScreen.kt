@@ -153,7 +153,7 @@ fun FullPlayerScreen(
     AlbumTheme(artworkUrl = state.artworkUri) {
     // Container transform: this whole screen grows out of (and collapses back into) the mini player
     // bar, with the cover riding on top as a shared element.
-    Box(modifier = Modifier.nowPlayingContainerTransform()) {
+    Box(modifier = Modifier.nowPlayingContainerTransform(fullScreen = true)) {
     Scaffold(
         topBar = {
             TopAppBar(
