@@ -114,6 +114,10 @@ interface DownloadDao {
     @Query("DELETE FROM track_downloads WHERE albumId = :albumId")
     suspend fun deleteTracksForAlbum(albumId: String)
 
+    /** Points tracks sharing a saved cover ([key]: album id, or the track's own id) at [path]. */
+    @Query("UPDATE track_downloads SET artworkPath = :path WHERE trackId = :key OR albumId = :key")
+    suspend fun setTrackArtworkPath(key: String, path: String)
+
     // --- Album rows ---
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
@@ -127,6 +131,9 @@ interface DownloadDao {
 
     @Query("SELECT albumId FROM album_downloads")
     suspend fun downloadedAlbumIds(): List<String>
+
+    @Query("UPDATE album_downloads SET artworkPath = :path WHERE albumId = :albumId")
+    suspend fun setAlbumArtworkPath(albumId: String, path: String)
 
     @Query("UPDATE album_downloads SET favoriteRequest = :favorite WHERE albumId = :albumId")
     suspend fun setAlbumFavoriteRequest(albumId: String, favorite: Boolean)
@@ -147,6 +154,9 @@ interface DownloadDao {
 
     @Query("DELETE FROM playlist_downloads WHERE playlistId = :playlistId")
     suspend fun deletePlaylist(playlistId: String)
+
+    @Query("UPDATE playlist_downloads SET artworkPath = :path WHERE playlistId = :playlistId")
+    suspend fun setPlaylistArtworkPath(playlistId: String, path: String)
 
     @Query("UPDATE playlist_downloads SET favoriteRequest = :favorite WHERE playlistId = :playlistId")
     suspend fun setPlaylistFavoriteRequest(playlistId: String, favorite: Boolean)

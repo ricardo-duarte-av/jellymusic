@@ -46,6 +46,7 @@ class MusicDownloadManager @Inject constructor(
     private val settingsStore: SettingsStore,
     private val artworkCache: ArtworkCache,
     private val albumGainCache: AlbumGainCache,
+    private val lyricsStore: LyricsStore,
 ) {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
@@ -59,33 +60,14 @@ class MusicDownloadManager @Inject constructor(
     private val downloadsDir: File
         get() = File(context.filesDir, "downloads").apply { mkdirs() }
 
-    /** Every saved cover with the URL it came from; files are shared, so each is checked once. */
-    private suspend fun repairSavedArtwork() {
-        val sources = buildMap {
-            dao.observeAlbums().first().forEach { r -> r.artworkPath?.let { putIfAbsent(it, r.artworkUrl) } }
-            dao.observePlaylists().first().forEach { r -> r.artworkPath?.let { putIfAbsent(it, r.artworkUrl) } }
-            dao.observeTracks().first().forEach { r -> r.artworkPath?.let { putIfAbsent(it, r.artworkUrl) } }
-        }
-        sources.forEach { (path, url) -> artworkCache.repairIfBroken(path, url) }
-    }
-
     init {
-        // Saved covers written before downloads were checked for completeness may be cut off (shown
-        // half-drawn, forever). Once per process, re-fetch any that are; whole ones cost a tail read.
-        scope.launch { repairSavedArtwork() }
+        // Fill in whatever completed downloads are missing (covers, lyrics, audio files, album
+        // gains) once per process, as soon as there's a network. See DownloadRepairer.
+        scheduleRepair()
         // Keep the completed-download map current for playback resolution. The on-disk check happens
         // here, on IO, and only when the row set changes — see [localFileUri].
         scope.launch {
-            var gainsBackfilled = false
             dao.observeCompletedTracks().collect { rows ->
-                // Downloads made before album gains were cached (or never played online since) would
-                // otherwise fall back to track gain offline in Album/Auto mode. Once per process;
-                // offline it's simply retried next time.
-                if (!gainsBackfilled) {
-                    gainsBackfilled = true
-                    val albumIds = rows.mapNotNullTo(mutableSetOf()) { it.albumId }
-                    if (albumIds.isNotEmpty()) launch { albumGainCache.ensure(albumIds) }
-                }
                 completedRows = rows
                     .filter { row -> row.filePath?.let { File(it).exists() } == true }
                     .associateBy { it.trackId }
@@ -93,7 +75,7 @@ class MusicDownloadManager @Inject constructor(
             }
         }
         // Pick up anything left pending by a previous session.
-        scheduleWork()
+        scheduleManualWork()
     }
 
     /**
@@ -145,7 +127,7 @@ class MusicDownloadManager @Inject constructor(
     fun downloadTrack(track: Track, transcode: Boolean) {
         scope.launch {
             upsertQueued(track, track.albumId, transcode, manual = true)
-            scheduleWork()
+            scheduleManualWork()
         }
     }
 
@@ -169,7 +151,7 @@ class MusicDownloadManager @Inject constructor(
                 ),
             )
             tracks.forEach { upsertQueued(it, albumId, transcode, manual = true) }
-            scheduleWork()
+            scheduleManualWork()
         }
     }
 
@@ -198,7 +180,7 @@ class MusicDownloadManager @Inject constructor(
                 ),
             )
             tracks.forEach { upsertQueued(it, it.albumId, transcode, manual = true) }
-            scheduleWork()
+            scheduleManualWork()
         }
     }
 
@@ -389,7 +371,7 @@ class MusicDownloadManager @Inject constructor(
     }
 
     /** Enqueue the background download worker; a single unique instance drains the manual queue. */
-    private fun scheduleWork() {
+    fun scheduleManualWork() {
         val request = OneTimeWorkRequestBuilder<DownloadWorker>()
             .setConstraints(
                 Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build(),
@@ -398,6 +380,20 @@ class MusicDownloadManager @Inject constructor(
             .build()
         WorkManager.getInstance(context)
             .enqueueUniqueWork(DownloadWorker.WORK_NAME, ExistingWorkPolicy.KEEP, request)
+    }
+
+    /**
+     * Enqueue the repair pass ([DownloadRepairWorker]). KEEP, so a run already waiting for a network
+     * isn't restarted; one per process start is enough, since nothing goes missing while it runs.
+     */
+    private fun scheduleRepair() {
+        val request = OneTimeWorkRequestBuilder<DownloadRepairWorker>()
+            .setConstraints(
+                Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build(),
+            )
+            .build()
+        WorkManager.getInstance(context)
+            .enqueueUniqueWork(DownloadRepairWorker.WORK_NAME, ExistingWorkPolicy.KEEP, request)
     }
 
     /**
@@ -423,25 +419,29 @@ class MusicDownloadManager @Inject constructor(
         val workManager = WorkManager.getInstance(context)
         workManager.cancelUniqueWork(DownloadWorker.WORK_NAME)
         workManager.cancelUniqueWork(DownloadWorker.FAVORITE_WORK_NAME)
+        workManager.cancelUniqueWork(DownloadRepairWorker.WORK_NAME)
         dao.clearAllTracks()
         dao.clearAllAlbums()
         dao.clearAllPlaylists()
         downloadsDir.listFiles()?.forEach { it.delete() }
         artworkCache.clearAll()
+        lyricsStore.clearAll()
     }
 
-    private fun deleteFilesFor(trackId: String) = deleteFilesFor(listOf(trackId))
+    private suspend fun deleteFilesFor(trackId: String) = deleteFilesFor(listOf(trackId))
 
     /**
      * Deletes every file belonging to [trackIds] (the audio file under whichever extension it landed
-     * on, plus any leftover `.part`) in a single pass over the downloads directory.
+     * on, plus any leftover `.part`) in a single pass over the downloads directory, and their saved
+     * lyrics.
      *
      * The per-track form used to scan the whole directory each time, so removing an album or playlist
      * was one full listing per member — quadratic in the size of the download library.
      */
-    private fun deleteFilesFor(trackIds: Collection<String>) {
+    private suspend fun deleteFilesFor(trackIds: Collection<String>) {
         if (trackIds.isEmpty()) return
         val targets = trackIds.toSet()
+        lyricsStore.delete(targets)
         downloadsDir.listFiles()?.forEach { file ->
             // Files are named "<trackId>.<ext>"; match on the id ahead of the first dot.
             if (file.name.substringBefore('.') in targets) file.delete()

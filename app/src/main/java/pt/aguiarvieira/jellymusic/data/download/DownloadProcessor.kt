@@ -13,6 +13,7 @@ import pt.aguiarvieira.jellymusic.domain.model.AudioCodec
 import pt.aguiarvieira.jellymusic.domain.model.DownloadState
 import pt.aguiarvieira.jellymusic.domain.model.StreamSettings
 import pt.aguiarvieira.jellymusic.domain.repository.MediaUrlProvider
+import pt.aguiarvieira.jellymusic.domain.repository.MusicRepository
 import java.io.File
 import java.net.HttpURLConnection
 import java.net.URL
@@ -38,6 +39,8 @@ class DownloadProcessor @Inject constructor(
     @ApplicationContext private val context: Context,
     private val dao: DownloadDao,
     private val urlBuilder: MediaUrlProvider,
+    private val musicRepository: MusicRepository,
+    private val lyricsStore: LyricsStore,
 ) {
     private val downloadsDir: File
         get() = File(context.filesDir, "downloads").apply { mkdirs() }
@@ -51,6 +54,9 @@ class DownloadProcessor @Inject constructor(
             } ?: break
             onTrack(next)
             runCatching { process(next) }
+                // Outside process(): a cancellation while fetching lyrics must not re-queue a track
+                // whose audio has already landed.
+                .onSuccess { if (dao.getTrack(next.trackId)?.state == DownloadState.COMPLETED.name) saveLyrics(next.trackId) }
                 .onFailure { e ->
                     // Stop draining if the worker was cancelled; only log genuine per-track failures.
                     if (e is CancellationException) throw e
@@ -114,6 +120,20 @@ class DownloadProcessor @Inject constructor(
             throw t
         } finally {
             connection.disconnect()
+        }
+    }
+
+    /**
+     * Saves the track's lyrics next to it so they show offline. Best effort: the audio is already in
+     * place, so a failure here only logs, and DownloadRepairer fetches them at a later start.
+     */
+    private suspend fun saveLyrics(trackId: String) {
+        try {
+            musicRepository.getLyrics(trackId).onSuccess { lyricsStore.save(trackId, it) }
+        } catch (c: CancellationException) {
+            throw c
+        } catch (@Suppress("TooGenericExceptionCaught") e: Exception) {
+            Logx.w("Downloads", "Saving lyrics for $trackId failed", e)
         }
     }
 

@@ -48,16 +48,6 @@ class ArtworkCache @Inject constructor(
         null
     }
 
-    /**
-     * Re-downloads a saved cover that turns out to be cut off (from before covers were checked),
-     * keeping its path so the Room rows pointing at it stay valid. No-op for whole or missing files.
-     */
-    suspend fun repairIfBroken(path: String, remoteUrl: String?) = withContext(Dispatchers.IO) {
-        val file = File(path)
-        if (!file.exists() || file.parentFile != dir || isWhole(file)) return@withContext
-        cache(file.nameWithoutExtension, remoteUrl)
-    }
-
     private fun isWhole(file: File): Boolean =
         file.length() > 0 && ImageIntegrity.check(file) != ImageIntegrity.Verdict.TRUNCATED
 

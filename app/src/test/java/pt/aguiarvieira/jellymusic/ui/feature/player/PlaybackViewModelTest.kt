@@ -12,6 +12,7 @@ import kotlinx.coroutines.test.runTest
 import pt.aguiarvieira.jellymusic.domain.model.AudioCodec
 import pt.aguiarvieira.jellymusic.domain.model.StreamSettings
 import pt.aguiarvieira.jellymusic.data.download.FavoriteDownloadSyncManager
+import pt.aguiarvieira.jellymusic.data.download.LyricsStore
 import pt.aguiarvieira.jellymusic.data.settings.SettingsStore
 import pt.aguiarvieira.jellymusic.domain.model.TrackAudioInfo
 import pt.aguiarvieira.jellymusic.domain.model.BackendCapabilities
@@ -36,6 +37,7 @@ class PlaybackViewModelTest {
 
     private val repository = mockk<MusicRepository>()
     private val favoriteSyncManager = mockk<FavoriteDownloadSyncManager>(relaxed = true)
+    private val lyricsStore = mockk<LyricsStore>(relaxed = true)
     private val settingsStore = mockk<SettingsStore>()
 
     private fun viewModelWith(state: PlaybackUiState): PlaybackViewModel {
@@ -49,7 +51,10 @@ class PlaybackViewModelTest {
         every { repository.capabilities } returns MutableStateFlow(BackendCapabilities.JELLYFIN)
         // Lyrics default to off, so the VM never reaches the repository for them.
         every { settingsStore.lyricsEnabled } returns MutableStateFlow(false)
-        return PlaybackViewModel(connection, repository, favoriteSyncManager, settingsStore, ReplayGainStatus(), StreamDownloadStatus())
+        return PlaybackViewModel(
+            connection, repository, favoriteSyncManager, lyricsStore, settingsStore,
+            ReplayGainStatus(), StreamDownloadStatus(),
+        )
     }
 
     private val flac = TrackAudioInfo(

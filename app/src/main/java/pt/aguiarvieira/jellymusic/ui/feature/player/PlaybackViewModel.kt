@@ -23,6 +23,7 @@ import pt.aguiarvieira.jellymusic.domain.model.StreamSettings
 import pt.aguiarvieira.jellymusic.domain.model.Track
 import pt.aguiarvieira.jellymusic.domain.model.TrackAudioInfo
 import pt.aguiarvieira.jellymusic.data.download.FavoriteDownloadSyncManager
+import pt.aguiarvieira.jellymusic.data.download.LyricsStore
 import pt.aguiarvieira.jellymusic.data.settings.SettingsStore
 import pt.aguiarvieira.jellymusic.domain.model.BackendCapabilities
 import pt.aguiarvieira.jellymusic.domain.model.ItemKind
@@ -45,6 +46,7 @@ class PlaybackViewModel @Inject constructor(
     private val connection: PlaybackConnection,
     private val musicRepository: MusicRepository,
     private val favoriteSyncManager: FavoriteDownloadSyncManager,
+    private val lyricsStore: LyricsStore,
     settingsStore: SettingsStore,
     replayGainStatus: ReplayGainStatus,
     streamDownloadStatus: StreamDownloadStatus,
@@ -155,7 +157,8 @@ class PlaybackViewModel @Inject constructor(
                 if (trackId == null) {
                     LyricsState.None
                 } else {
-                    musicRepository.getLyrics(trackId).getOrNull()
+                    // Lyrics saved with a download show at once and offline; otherwise ask the server.
+                    (lyricsStore.load(trackId) ?: musicRepository.getLyrics(trackId).getOrNull())
                         ?.let { LyricsState.Available(it) }
                         ?: LyricsState.None
                 }
