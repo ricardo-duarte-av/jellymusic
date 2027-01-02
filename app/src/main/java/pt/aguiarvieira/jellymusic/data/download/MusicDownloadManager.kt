@@ -118,6 +118,14 @@ class MusicDownloadManager @Inject constructor(
     fun localFileUri(trackId: String): String? =
         completedRows[trackId]?.filePath?.let { "file://$it" }
 
+    /**
+     * `file://` URI of the cover saved with a completed download, else null. Tracks fetched from the
+     * server carry its artwork URL even when their audio is played from disk, so without this a
+     * downloaded album played offline had sound but no cover.
+     */
+    fun localArtworkUri(trackId: String): String? =
+        completedRows[trackId]?.artworkPath?.let { "file://$it" }
+
     /** The actual format of a completed local download (for reporting what's being played), else null. */
     fun localFormat(trackId: String): StreamSettings? {
         val row = completedRows[trackId] ?: return null

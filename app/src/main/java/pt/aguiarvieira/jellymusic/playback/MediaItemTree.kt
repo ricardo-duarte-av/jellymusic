@@ -283,7 +283,8 @@ class MediaItemTree @Inject constructor(
             .setTitle(track.name)
             .setArtist(track.artist)
             .setAlbumTitle(track.album)
-            .setArtworkUri(track.artworkUrl?.toUri())
+            // A downloaded track shows the cover saved with it, so it has art offline too.
+            .setArtworkUri((downloadManager.localArtworkUri(track.id) ?: track.artworkUrl)?.toUri())
             .setIsBrowsable(false)
             .setIsPlayable(true)
             .setMediaType(MediaMetadata.MEDIA_TYPE_MUSIC)
